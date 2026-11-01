@@ -22,6 +22,7 @@ enum ProductStatus {
   INACTIVE
 }
 
+// Stores seller details; one vendor can own multiple stores.
 model Vendor {
   id           String       @id @default(cuid())
   slug         String       @unique
@@ -34,6 +35,7 @@ model Vendor {
   updatedAt    DateTime     @updatedAt
 }
 
+// Stores shop details and links each shop to its vendor.
 model Store {
   id          String      @id @default(cuid())
   vendorId    String
@@ -52,6 +54,7 @@ model Store {
   @@index([vendorId, status])
 }
 
+// Stores product categories; one category can contain many products.
 model Category {
   id          String    @id @default(cuid())
   slug        String    @unique
@@ -62,6 +65,7 @@ model Category {
   updatedAt   DateTime  @updatedAt
 }
 
+// Stores product details and links each product to its store and category.
 model Product {
   id            String        @id @default(cuid())
   slug          String
