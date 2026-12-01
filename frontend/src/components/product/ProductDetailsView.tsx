@@ -17,38 +17,69 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
+import { MAX_CART_ITEM_QUANTITY, useCart } from "@/components/cart/CartProvider";
 import ProductCard from "@/components/product/ProductCard";
 import RatingStars from "@/components/product/RatingStars";
 import { discountPercent, formatCount, formatPrice } from "@/lib/format";
-import type { ProductDetail } from "@/types";
+import { marketplaceRequest, type WishlistProduct } from "@/lib/marketplace";
+import type { Product, ProductDetail } from "@/types";
 
 type TabKey = "description" | "specifications" | "reviews" | "questions";
+type Notice = { text: string; tone?: "info" | "error"; href?: string; linkLabel?: string };
 
 const FALLBACK_IMAGE = "/images/mock/package.svg";
 
 export default function ProductDetailsView({ product }: { product: ProductDetail }) {
+  const router = useRouter();
+  const { items, addItem } = useCart();
   const gallery = Array.from(new Set([product.image, ...(product.images ?? [])].filter(Boolean)));
   const [activeImage, setActiveImage] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [quantity, setQuantity] = useState(1);
   const [city, setCity] = useState("Dhaka");
   const [wishlisted, setWishlisted] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [wishlistBusy, setWishlistBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [tab, setTab] = useState<TabKey>("description");
   const [questionText, setQuestionText] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    marketplaceRequest<WishlistProduct[]>("customers/me/wishlist")
+      .then((wishlistItems) => {
+        if (active) {
+          setWishlisted(wishlistItems.some((item) => item.id === product.id));
+        }
+      })
+      .catch(() => {
+        // Guest or expired session: leave wishlist unmarked without surfacing an error.
+      });
+    return () => {
+      active = false;
+    };
+  }, [product.id]);
 
   const discount = discountPercent(product.price, product.originalPrice);
   const hasStockField = typeof product.stockQuantity === "number";
   const stockCount = product.stockQuantity ?? 0;
   const inStock = hasStockField ? stockCount > 0 : true;
-  const maxQuantity = hasStockField ? Math.max(1, stockCount) : 10;
+  const maxQuantity = hasStockField
+    ? Math.max(1, Math.min(MAX_CART_ITEM_QUANTITY, stockCount))
+    : 10;
   const returnDays = product.returnDays ?? 14;
   const categoryLabel = product.categoryName ?? product.category;
 
   const selectedSrc = gallery[activeImage] ?? product.image ?? FALLBACK_IMAGE;
   const mainSrc = failedImages[selectedSrc] ? FALLBACK_IMAGE : selectedSrc;
+
+  function toCartProduct(): Product {
+    const copy = { ...product } as Partial<ProductDetail>;
+    delete copy.relatedProducts;
+    return copy as Product;
+  }
 
   const specRows: [string, string][] = [
     ...(product.brand ? ([["Brand", product.brand]] as [string, string][]) : []),
@@ -66,27 +97,79 @@ export default function ProductDetailsView({ product }: { product: ProductDetail
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(window.location.href);
-        setNotice("Product link copied to clipboard.");
+        setNotice({ text: "Product link copied to clipboard." });
         return;
       }
     } catch {
       // Fallback notice below if clipboard access is blocked
     }
-    setNotice("Copy the page URL from your browser address bar to share this product.");
+    setNotice({ text: "Copy the page URL from your browser address bar to share this product." });
+  }
+
+  async function handleToggleWishlist() {
+    if (wishlistBusy) return;
+    setWishlistBusy(true);
+    try {
+      if (wishlisted) {
+        await marketplaceRequest(`customers/me/wishlist/${encodeURIComponent(product.id)}`, {
+          method: "DELETE",
+        });
+        setWishlisted(false);
+        setNotice({ text: "Removed from your wishlist." });
+      } else {
+        await marketplaceRequest(`customers/me/wishlist/${encodeURIComponent(product.id)}`, {
+          method: "POST",
+        });
+        setWishlisted(true);
+        setNotice({
+          text: "Saved to your wishlist.",
+          href: "/wishlist",
+          linkLabel: "View wishlist",
+        });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not update your wishlist.";
+      const needsAuth =
+        message.includes("Sign in") || message.includes("session has expired");
+      setNotice({
+        text: needsAuth ? "Sign in to save items to your wishlist." : message,
+        tone: "error",
+        ...(needsAuth ? { href: "/login", linkLabel: "Sign in" } : {}),
+      });
+    } finally {
+      setWishlistBusy(false);
+    }
   }
 
   function handleAddToCart() {
     if (!inStock) return;
-    setNotice(
-      `Selected ${quantity} × "${product.title}" (Cart checkout will be connected in the cart & orders module).`
+    const existingQty = items.find((item) => item.product.id === product.id)?.quantity ?? 0;
+    const maxAllowed = Math.min(
+      product.stockQuantity ?? MAX_CART_ITEM_QUANTITY,
+      MAX_CART_ITEM_QUANTITY,
     );
+    if (existingQty >= maxAllowed) {
+      setNotice({
+        text: `You already have the maximum (${maxAllowed}) of "${product.title}" in your cart.`,
+        tone: "error",
+        href: "/cart",
+        linkLabel: "View cart",
+      });
+      return;
+    }
+    const addedCount = Math.min(quantity, maxAllowed - existingQty);
+    addItem(toCartProduct(), quantity);
+    setNotice({
+      text: `Added ${addedCount} × "${product.title}" to your cart.`,
+      href: "/cart",
+      linkLabel: "View cart",
+    });
   }
 
   function handleBuyNow() {
     if (!inStock) return;
-    setNotice(
-      `Ready to order ${quantity} × "${product.title}" (${formatPrice(product.price * quantity)}). Checkout module coming soon.`
-    );
+    addItem(toCartProduct(), quantity);
+    router.push("/checkout");
   }
 
   return (
@@ -141,9 +224,11 @@ export default function ProductDetailsView({ product }: { product: ProductDetail
 
             <button
               type="button"
-              onClick={() => setWishlisted((prev) => !prev)}
+              disabled={wishlistBusy}
+              onClick={() => void handleToggleWishlist()}
               aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-              className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white/95 shadow-sm transition hover:scale-105 ${
+              aria-pressed={wishlisted}
+              className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white/95 shadow-sm transition hover:scale-105 disabled:cursor-wait disabled:opacity-60 ${
                 wishlisted ? "text-rose-500" : "text-muted"
               }`}
             >
@@ -314,18 +399,33 @@ export default function ProductDetailsView({ product }: { product: ProductDetail
 
           {notice && (
             <div
-              role="status"
-              className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-medium text-brand-900"
+              role={notice.tone === "error" ? "alert" : "status"}
+              className={`mt-4 flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                notice.tone === "error"
+                  ? "border-rose-200 bg-rose-50 text-rose-900"
+                  : "border-brand-200 bg-brand-50 text-brand-900"
+              }`}
             >
-              <span className="inline-flex items-center gap-1.5">
-                <Check size={14} className="shrink-0 text-brand-600" aria-hidden="true" />
-                {notice}
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                {notice.tone !== "error" && (
+                  <Check
+                    size={14}
+                    className="shrink-0 text-brand-600"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{notice.text}</span>
+                {notice.href && notice.linkLabel && (
+                  <Link href={notice.href} className="font-bold underline hover:opacity-80">
+                    {notice.linkLabel}
+                  </Link>
+                )}
               </span>
               <button
                 type="button"
-                onClick={() => setNotice("")}
+                onClick={() => setNotice(null)}
                 aria-label="Dismiss notice"
-                className="text-sm font-bold text-brand-700 hover:text-brand-950"
+                className="text-sm font-bold hover:opacity-80"
               >
                 ×
               </button>
@@ -488,7 +588,7 @@ export default function ProductDetailsView({ product }: { product: ProductDetail
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!questionText.trim()) return;
-                  setNotice("Question noted locally (persistent Q&A backend coming in a later phase).");
+                  setNotice({ text: "Question noted locally (persistent Q&A backend coming in a later phase)." });
                   setQuestionText("");
                 }}
               >
