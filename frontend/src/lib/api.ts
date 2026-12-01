@@ -5,7 +5,7 @@
 
 import { connection } from "next/server";
 
-import type { Banner, Campaign, CampaignDetail, Category, FlashSaleData, Product, Voucher } from "@/types";
+import type { Banner, Campaign, CampaignDetail, Category, FlashSaleData, Product, ProductDetail, Voucher } from "@/types";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, ""); // যেমন http://localhost:4000 (frontend/.env.local থেকে)
 
@@ -85,4 +85,12 @@ export async function getCampaign(slug: string): Promise<CampaignDetail | null> 
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Backend request failed: campaign ${slug} (${response.status})`);
   return (await response.json()) as CampaignDetail;
+}
+
+// নির্দিষ্ট slug-এর একটা product ও তার related product আনে
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  const response = await fetch(await apiUrl(`/products/${encodeURIComponent(slug)}`), { cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Backend request failed: product ${slug} (${response.status} ${response.statusText})`);
+  return (await response.json()) as ProductDetail;
 }

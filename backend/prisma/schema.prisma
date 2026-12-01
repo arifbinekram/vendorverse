@@ -86,15 +86,24 @@ model Product {
   storeId       String
   store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
   isMall        Boolean       @default(false)
+<<<<<<< HEAD
   freeDelivery  Boolean       @default(false)
   isFlashSale   Boolean       @default(false)
   soldPercent   Int           @default(0)
   status        ProductStatus @default(ACTIVE)
   campaignItems CampaignProduct[] // এই product কোন কোন campaign-এ আছে
+  brand         String?
+  description   String?       @db.Text
+  images        String[]      @default([])
+  specifications Json?
+  warranty      String?
+  returnDays    Int           @default(14)
+  campaignItems CampaignProduct[] // এই product কোন কোন campaign-এ আছে
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
   @@unique([storeId, slug])
+  @@index([slug])
   @@index([createdAt])
   @@index([isFlashSale, createdAt])
   @@index([storeId, status])

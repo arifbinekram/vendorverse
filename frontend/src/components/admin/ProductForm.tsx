@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 type ProductResponse = {
   message?: string | string[];
   title?: string;
+  slug?: string;
 };
 
 const fieldClass =
@@ -12,15 +14,27 @@ const fieldClass =
 
 export default function ProductForm() {
   const [message, setMessage] = useState("");
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setSavedSlug(null);
     setIsSubmitting(true);
 
     const form = event.currentTarget;
     const formData = new FormData(form);
+
+    const brand = String(formData.get("brand") ?? "").trim();
+    const description = String(formData.get("description") ?? "").trim();
+    const warranty = String(formData.get("warranty") ?? "").trim();
+    const returnDaysRaw = String(formData.get("returnDays") ?? "").trim();
+    const extraImages = String(formData.get("images") ?? "")
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+
     const payload = {
       title: String(formData.get("title") ?? ""),
       image: String(formData.get("image") ?? ""),
@@ -35,6 +49,11 @@ export default function ProductForm() {
       isMall: formData.get("isMall") === "on",
       isFlashSale: formData.get("isFlashSale") === "on",
       soldPercent: Number(formData.get("soldPercent") ?? 0),
+      ...(brand ? { brand } : {}),
+      ...(description ? { description } : {}),
+      ...(warranty ? { warranty } : {}),
+      ...(returnDaysRaw ? { returnDays: Number(returnDaysRaw) } : {}),
+      ...(extraImages.length > 0 ? { images: extraImages } : {}),
     };
 
     try {
@@ -52,7 +71,8 @@ export default function ProductForm() {
         throw new Error(errorMessage ?? "Could not save the product.");
       }
 
-      setMessage(`Saved "${result.title ?? payload.title}". Refresh the homepage to see it.`);
+      setMessage(`Saved "${result.title ?? payload.title}".`);
+      setSavedSlug(result.slug ?? null);
       form.reset();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the product.");
@@ -142,6 +162,44 @@ export default function ProductForm() {
         <input className={fieldClass} name="soldPercent" type="number" min={0} max={100} step={1} defaultValue={0} />
       </label>
 
+      {/* Optional product details */}
+      <div className="space-y-4 rounded-lg border border-line bg-page p-4">
+        <p className="text-sm font-semibold text-ink">Product details page fields (optional)</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium">
+            Brand
+            <input className={fieldClass} name="brand" maxLength={80} placeholder="Samsung" />
+          </label>
+          <label className="block text-sm font-medium">
+            Warranty
+            <input className={fieldClass} name="warranty" maxLength={120} placeholder="1 year brand warranty" />
+          </label>
+          <label className="block text-sm font-medium">
+            Return window (days)
+            <input className={fieldClass} name="returnDays" type="number" min={0} max={90} defaultValue={14} />
+          </label>
+        </div>
+        <label className="block text-sm font-medium">
+          Description
+          <textarea
+            className={fieldClass}
+            name="description"
+            rows={3}
+            maxLength={5000}
+            placeholder="Describe key features, materials, or highlights..."
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Extra gallery image paths or URLs (one per line or comma-separated)
+          <textarea
+            className={fieldClass}
+            name="images"
+            rows={2}
+            placeholder="/images/mock/mobile-phone.svg"
+          />
+        </label>
+      </div>
+
       <button
         type="submit"
         disabled={isSubmitting}
@@ -151,7 +209,12 @@ export default function ProductForm() {
       </button>
       {message && (
         <p role="status" className="text-sm text-ink">
-          {message}
+          {message}{" "}
+          {savedSlug && (
+            <Link href={`/products/${savedSlug}`} className="font-semibold text-brand-600 underline">
+              View product details →
+            </Link>
+          )}
         </p>
       )}
     </form>
