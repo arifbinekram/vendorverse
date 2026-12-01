@@ -83,14 +83,21 @@ model Product {
   storeId       String
   store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
   isMall        Boolean       @default(false)
-  freeDelivery  Boolean       @default(false)
-  isFlashSale   Boolean       @default(false)
-  soldPercent   Int           @default(0)
-  status        ProductStatus @default(ACTIVE)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  freeDelivery   Boolean       @default(false)
+  isFlashSale    Boolean       @default(false)
+  soldPercent    Int           @default(0)
+  status         ProductStatus @default(ACTIVE)
+  brand          String?
+  description    String?       @db.Text
+  images         String[]      @default([])
+  specifications Json?
+  warranty       String?
+  returnDays     Int           @default(14)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@unique([storeId, slug])
+  @@index([slug])
   @@index([createdAt])
   @@index([isFlashSale, createdAt])
   @@index([storeId, status])

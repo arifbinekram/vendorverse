@@ -1,9 +1,19 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateProductDto } from "./create-product.dto";
+
+const activeProductWhere: Prisma.ProductWhereInput = {
+  status: "ACTIVE",
+  store: { is: { status: "ACTIVE", vendor: { is: { status: "ACTIVE" } } } },
+};
+
+const productInclude = {
+  category: true,
+  store: { include: { vendor: true } },
+} as const;
 
 @Injectable()
 export class ProductsService {
@@ -12,11 +22,8 @@ export class ProductsService {
   listProducts() {
     return this.prisma.product
       .findMany({
-        where: {
-          status: "ACTIVE",
-          store: { is: { status: "ACTIVE", vendor: { is: { status: "ACTIVE" } } } },
-        },
-        include: { category: true, store: { include: { vendor: true } } },
+        where: activeProductWhere,
+        include: productInclude,
         orderBy: { createdAt: "desc" },
       })
       .then((products) => products.map((product) => this.toProductResponse(product)));
@@ -25,20 +32,42 @@ export class ProductsService {
   listFlashSaleProducts() {
     return this.prisma.product
       .findMany({
-        where: {
-          isFlashSale: true,
-          status: "ACTIVE",
-          store: { is: { status: "ACTIVE", vendor: { is: { status: "ACTIVE" } } } },
-        },
-        include: { category: true, store: { include: { vendor: true } } },
+        where: { ...activeProductWhere, isFlashSale: true },
+        include: productInclude,
         orderBy: { createdAt: "desc" },
       })
       .then((products) => products.map((product) => this.toProductResponse(product)));
   }
 
+  async getProductBySlug(slug: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { ...activeProductWhere, slug },
+      include: productInclude,
+    });
+    if (!product) {
+      throw new NotFoundException("Product not found.");
+    }
+
+    const related = await this.prisma.product.findMany({
+      where: {
+        ...activeProductWhere,
+        categoryId: product.categoryId,
+        id: { not: product.id },
+      },
+      include: productInclude,
+      orderBy: { createdAt: "desc" },
+      take: 4,
+    });
+
+    return {
+      ...this.toProductResponse(product),
+      relatedProducts: related.map((item) => this.toProductResponse(item)),
+    };
+  }
+
   async createProduct(input: CreateProductDto) {
     const titleSlug = this.toSlug(input.title);
-    const slug = titleSlug || `product-${randomUUID()}`;
+    const baseSlug = titleSlug || `product-${randomUUID().slice(0, 8)}`;
     const vendorSlug = this.toSlug(input.vendorName);
     const storeSlug = this.toSlug(input.store);
     const categorySlug = this.toSlug(input.category);
@@ -75,6 +104,13 @@ export class ProductsService {
           },
         });
 
+        // Keep URLs unambiguous if another store already uses the same product slug.
+        const slugTakenByOtherStore = await transaction.product.findFirst({
+          where: { slug: baseSlug, storeId: { not: store.id } },
+          select: { id: true },
+        });
+        const slug = slugTakenByOtherStore ? `${baseSlug}-${randomUUID().slice(0, 6)}` : baseSlug;
+
         return transaction.product.create({
           data: {
             title: input.title,
@@ -90,8 +126,14 @@ export class ProductsService {
             freeDelivery: input.freeDelivery,
             isFlashSale: input.isFlashSale,
             soldPercent: input.soldPercent,
+            brand: input.brand,
+            description: input.description,
+            images: input.images ?? [],
+            specifications: input.specifications as Prisma.InputJsonValue | undefined,
+            warranty: input.warranty,
+            returnDays: input.returnDays ?? 14,
           },
-          include: { category: true, store: { include: { vendor: true } } },
+          include: productInclude,
         });
       });
       return this.toProductResponse(product);
@@ -120,13 +162,16 @@ export class ProductsService {
   }
 
   private toProductResponse<T extends {
-    category: { slug: string };
-    store: { name: string; location: string; vendor: { displayName: string } };
+    category: { slug: string; name: string };
+    store: { name: string; location: string; description: string | null; logoUrl: string | null; vendor: { displayName: string } };
   }>(product: T) {
     return {
       ...product,
       category: product.category.slug,
+      categoryName: product.category.name,
       store: product.store.name,
+      storeDescription: product.store.description,
+      storeLogoUrl: product.store.logoUrl,
       vendor: product.store.vendor.displayName,
       location: product.store.location,
     };

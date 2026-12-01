@@ -12,7 +12,7 @@
 import { banners } from "@/data/banners";
 import { categoryTiles, sidebarCategories } from "@/data/categories";
 import { flashSaleItems, justForYouOrder, products } from "@/data/products";
-import type { Banner, Category, FlashSaleProduct, Product } from "@/types";
+import type { Banner, Category, FlashSaleProduct, Product, ProductDetail } from "@/types";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, "");
 
@@ -66,4 +66,27 @@ export async function getJustForYouProducts(): Promise<Product[]> {
   if (API_URL) return fetchProducts<Product[]>("");
 
   return justForYouOrder.map(findProduct); // id-র list → product-এর list
+}
+
+// নির্দিষ্ট slug-এর একটা product ও তার related product আনে
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  if (API_URL) {
+    const response = await fetch(`${API_URL}/api/products/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Product API request failed (${response.status} ${response.statusText}).`);
+    }
+    return (await response.json()) as ProductDetail;
+  }
+
+  const product = products.find((p) => p.slug === slug);
+  if (!product) return null;
+
+  const relatedProducts = products
+    .filter((p) => p.category === product.category && p.id !== product.id)
+    .slice(0, 4);
+
+  return { ...product, relatedProducts };
 }
