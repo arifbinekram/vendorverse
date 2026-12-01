@@ -18,6 +18,7 @@ export type Product = {
   storeDescription?: string | null;
   storeLogoUrl?: string | null;
   vendor?: string; // দোকানটির মালিক vendor
+  storeId?: string;
   location: string; // seller কোন শহর থেকে পাঠায়
   stockQuantity?: number; // available catalog stock
   isMall?: boolean; // VV Mall (official brand) হলে true

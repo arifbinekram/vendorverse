@@ -22,6 +22,26 @@ enum ProductStatus {
   INACTIVE
 }
 
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+  ONLINE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
 // Stores seller details; one vendor can own multiple stores.
 model Vendor {
   id           String       @id @default(cuid())
@@ -86,7 +106,6 @@ model Product {
   storeId       String
   store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
   isMall        Boolean       @default(false)
-<<<<<<< HEAD
   freeDelivery  Boolean       @default(false)
   isFlashSale   Boolean       @default(false)
   soldPercent   Int           @default(0)
@@ -98,7 +117,8 @@ model Product {
   specifications Json?
   warranty      String?
   returnDays    Int           @default(14)
-  campaignItems CampaignProduct[] // এই product কোন কোন campaign-এ আছে
+  orderItems    OrderItem[]
+  wishlist      WishlistItem[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -239,4 +259,113 @@ model SupportMessage {
   createdAt      DateTime            @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+model Customer {
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  sessions     CustomerSession[]
+  addresses    SavedAddress[]
+  wishlist     WishlistItem[]
+  orders       Order[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model CustomerSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  customerId String
+  customer  Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([customerId, expiresAt])
+  @@index([expiresAt])
+}
+
+model SavedAddress {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label       String
+  recipient   String
+  phone       String
+  addressLine String
+  city        String
+  postalCode  String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([customerId, isDefault])
+}
+
+model WishlistItem {
+  customerId String
+  productId  String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, productId])
+  @@index([productId])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique
+  customerId      String?
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  lookupEmail     String
+  recipient       String
+  phone           String
+  addressLine     String
+  city            String
+  postalCode      String?
+  subtotal        Int
+  shippingFee     Int
+  total           Int
+  paymentMethod   PaymentMethod @default(COD)
+  paymentStatus   PaymentStatus @default(UNPAID)
+  status          OrderStatus   @default(PENDING)
+  trackingNumber  String?
+  shippingCarrier String?
+  items           OrderItem[]
+  statusHistory   OrderStatusEvent[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([lookupEmail, orderNumber])
+}
+
+model OrderItem {
+  id            String  @id @default(cuid())
+  orderId       String
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productTitle  String
+  productImage  String
+  storeName     String
+  unitPrice     Int
+  quantity      Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderStatusEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
 }

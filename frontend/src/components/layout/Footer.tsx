@@ -10,7 +10,8 @@ const linkColumns = [
       { label: "Help Center", href: "/help" },
       { label: "How to Buy", href: "/help/how-to-buy" },
       { label: "Returns & Refunds", href: "/help/returns" },
-      { label: "Track My Order", href: "/account/orders" },
+      { label: "My Orders", href: "/orders" },
+      { label: "Track Guest Order", href: "/orders/lookup" },
       { label: "Contact Us", href: "/contact" },
     ],
   },
@@ -19,6 +20,7 @@ const linkColumns = [
     links: [
       { label: "About Us", href: "/about" },
       { label: "Sell on VendorVerse", href: "/seller/register" },
+      { label: "Order Management", href: "/admin/orders" },
       { label: "VV Express Delivery", href: "/express" },
       { label: "Terms & Conditions", href: "/terms" },
       { label: "Privacy Policy", href: "/privacy" },
@@ -27,7 +29,7 @@ const linkColumns = [
 ];
 
 // Payment-এর উপায়গুলো — logo নয়, শুধু নাম (পরে অনুমতি নিয়ে logo বসানো যাবে)
-const paymentMethods = ["Cash on Delivery", "bKash", "Nagad", "Rocket", "Visa", "Mastercard", "EMI"];
+const paymentMethods = ["Cash on Delivery", "Online payments coming later"];
 
 // Social link — lucide-এ brand logo নেই, তাই লেখা দিয়ে
 const socialLinks = ["Facebook", "YouTube", "Instagram"];

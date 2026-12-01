@@ -51,6 +51,11 @@ PostgreSQL version).
    you configured in `backend/.env`, fill the product fields, and save. The new
    record is stored in PostgreSQL and appears in the homepage catalog. Mark it as
    a Flash Sale item if you want it in that section too.
+7. Customers can add products to the browser-persisted cart, check out as guests
+   with Cash on Delivery, and track an order using its order number and checkout
+   email. Optional customer accounts add saved addresses, wishlist, and order
+   history. Visit `/admin/orders` to update fulfillment status and shipping
+   tracking with the same admin token.
 
 The seed loads the full homepage catalog (28 categories, 48 products with their
 vendors and stores) plus the marketing campaigns and vouchers. Seed is safe to rerun;
@@ -67,9 +72,20 @@ The initial catalog schema is relational:
 - Each product stores its available `stockQuantity`.
 
 Adding a product through the admin form creates or reuses the vendor, store, and
-category records from the entered names/slugs. User accounts, product variants,
-carts, orders, payments, and vendor payouts are intentionally outside this
-catalog-only phase.
+category records from the entered names/slugs. Orders snapshot the purchased
+product title, image, price, and store, and atomically decrement stock. Cancelling
+an eligible order restores inventory. Shipping costs ৳60 per store containing
+any item without free delivery. Order statuses move through pending, confirmed,
+processing, shipped, and delivered; pending, confirmed, or processing orders can
+be cancelled.
+
+Customer passwords are stored as scrypt hashes. Session tokens are stored hashed
+in the database and delivered to the browser only in an HTTP-only cookie through
+the same-origin Next.js API route. The cart itself is stored in the browser; it is
+revalidated against the backend inventory and prices at checkout. Online payment
+providers and payment capture are not enabled: COD is the only accepted method.
+The schema leaves a payment-method extension point for a provider integration
+once credentials and provider requirements are supplied.
 
 ## Deploy for a Vercel demo
 
@@ -94,6 +110,10 @@ catalog-only phase.
    save a test product. Open the homepage in a new tab; it should appear in the
    product grid. The public API's `GET /api/products` endpoint can also confirm
    the saved record.
+5. Apply the updated Prisma schema to the target database before deploying the
+   backend. For a demo database, run `npm run db:push` from `backend/` with the
+   intended `DATABASE_URL`; back up production data and use a reviewed migration
+   process for production databases.
 
 The API is called server-to-server by the Next.js site, so the admin token and
 database URL must never be prefixed with `NEXT_PUBLIC_`. The admin token is
@@ -109,3 +129,13 @@ screenshots.
 | `GET` | `/api/products` | Public | List products, newest first |
 | `GET` | `/api/products/flash-sale` | Public | List products marked for Flash Sale |
 | `POST` | `/api/products` | `x-admin-token` required | Validate and save a product |
+| `POST` | `/api/auth/register` | Public | Create customer account and session |
+| `POST` | `/api/auth/login` | Public | Sign in |
+| `POST` | `/api/auth/logout` | Session | Revoke current session |
+| `GET/POST/DELETE/PATCH` | `/api/customers/me/addresses` | Session | Manage saved addresses and default |
+| `GET/POST/DELETE` | `/api/customers/me/wishlist` | Session | Manage wishlist items |
+| `POST` | `/api/orders` | Guest or session | Place COD order; checks and decrements stock |
+| `GET` | `/api/orders/lookup` | Order number + email | Track guest order |
+| `GET` | `/api/orders/mine` | Session | List signed-in customer's orders |
+| `GET` | `/api/orders/admin` | `x-admin-token` required | List recent orders |
+| `PATCH` | `/api/orders/admin/:id` | `x-admin-token` required | Update status and tracking |

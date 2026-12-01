@@ -7,6 +7,8 @@ import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProductsModule } from "./products/products.module";
 import { VouchersModule } from "./vouchers/vouchers.module";
+import { CustomersModule } from "./customers/customers.module";
+import { OrdersModule } from "./orders/orders.module";
 
 // পুরো backend-এর মূল module — প্রতিটা feature-এর module এখানে যোগ হয়
 @Module({
@@ -17,6 +19,8 @@ import { VouchersModule } from "./vouchers/vouchers.module";
     CampaignsModule, // Arif: marketing campaign
     VouchersModule, // Arif: voucher
     CoinsModule, // Arif: VV Coins check-in
+    CustomersModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
 })
