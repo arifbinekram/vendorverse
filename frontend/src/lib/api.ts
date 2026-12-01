@@ -1,53 +1,88 @@
-// Data layer: homepage শুধু এই function-গুলো ডাকে, data কোথা থেকে আসে তা জানে না।
-// এখন mock data ফেরত দেয়; backend (NestJS) তৈরি হলে শুধু এই file-এর ভেতরটা বদলাতে হবে — UI-তে হাত দিতে হবে না।
-// উদাহরণ (cacheComponents চালু, তাই fetch-এর ফল "use cache" দিয়ে cache না করলে build error হয়):
-//   import { cacheLife } from "next/cache";
-//   export async function getJustForYouProducts(): Promise<Product[]> {
-//     "use cache";
-//     cacheLife("minutes"); // কয়েক মিনিট পর পর নতুন data আনে
-//     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/products/just-for-you`);
-//     return res.json();
-//   }
+// Data layer: page আর component শুধু এই function-গুলো ডাকে, data কোথা থেকে আসে তা জানে না।
+// সব data এখন NestJS backend (port 4000) থেকে আসে, আর backend আনে PostgreSQL database থেকে।
+// code-এর ভেতরে কোনো sample data নেই — admin কিছু বদলালে page refresh করলেই নতুন data দেখা যায়।
+// (এই function-গুলো server-এ চলে; browser থেকে backend-এ যেতে হলে lib/backend.ts দেখো)
 
-import { banners } from "@/data/banners";
-import { categoryTiles, sidebarCategories } from "@/data/categories";
-import { flashSaleItems, justForYouOrder, products } from "@/data/products";
-import type { Banner, Category, FlashSaleProduct, Product } from "@/types";
+import { connection } from "next/server";
 
-// id দিয়ে দ্রুত product খোঁজার জন্য একটা Map বানিয়ে রাখি
-const productById = new Map(products.map((p) => [p.id, p]));
+import type { Banner, Campaign, CampaignDetail, Category, FlashSaleData, Product, Voucher } from "@/types";
 
-// id থেকে product আনে; না পেলে error দেয় (ভুল id ধরতে সুবিধা)
-function findProduct(id: string): Product {
-  const product = productById.get(id); // Map থেকে খোঁজা
-  if (!product) throw new Error(`Unknown product id: ${id}`); // ভুল id হলে থামাও
-  return product;
+const API_URL = process.env.API_URL?.replace(/\/$/, ""); // যেমন http://localhost:4000 (frontend/.env.local থেকে)
+
+// backend-এর URL ঠিক করা; না থাকলে পরিষ্কার error
+async function apiUrl(path: string): Promise<string> {
+  await connection(); // build-এর সময় এখানে থামে — data শুধু user-এর request এলে আনা হয়, তাই build-এ API_URL লাগে না
+  if (!API_URL) throw new Error("API_URL is not set. Add API_URL=http://localhost:4000 to frontend/.env.local");
+  return `${API_URL}/api${path}`;
 }
 
-// Hero carousel-এর banner-গুলো
+// backend থেকে JSON আনা — cache: "no-store" মানে প্রতিবার database-এর নতুন data
+async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(await apiUrl(path), { cache: "no-store" });
+  if (!response.ok) throw new Error(`Backend request failed: ${path} (${response.status} ${response.statusText})`);
+  return (await response.json()) as T;
+}
+
+// campaign → banner slide-এর আকার (HeroCarousel আগের মতোই কাজ করে)
+function toBanner(campaign: Campaign): Banner {
+  return {
+    id: campaign.slug,
+    tag: campaign.tag,
+    title: campaign.title,
+    subtitle: campaign.subtitle,
+    description: campaign.description,
+    cta: campaign.ctaLabel,
+    href: `/campaign/${campaign.slug}`, // banner চাপলে campaign page
+    background: campaign.background,
+    images: campaign.images,
+  };
+}
+
+// Hero carousel-এর banner = এখন চলমান campaign-গুলো
 export async function getBanners(): Promise<Banner[]> {
-  return banners;
+  const campaigns = await getJson<Campaign[]>("/campaigns?placement=home");
+  return campaigns.map(toBanner);
 }
 
 // বাম পাশের category menu
 export async function getSidebarCategories(): Promise<Category[]> {
-  return sidebarCategories;
+  return getJson<Category[]>("/categories?placement=sidebar");
 }
 
 // "Categories" অংশের tile-গুলো
 export async function getCategoryTiles(): Promise<Category[]> {
-  return categoryTiles;
+  return getJson<Category[]>("/categories?placement=tiles");
 }
 
-// Flash Sale-এর product-গুলো, সাথে কত % বিক্রি হয়েছে
-export async function getFlashSaleProducts(): Promise<FlashSaleProduct[]> {
-  return flashSaleItems.map((item) => ({
-    ...findProduct(item.productId), // পুরো product-এর তথ্য
-    soldPercent: item.soldPercent, // progress bar-এর %
-  }));
+// Flash Sale: চলমান flash campaign + তার product (না চললে campaign = null)
+export async function getFlashSale(): Promise<FlashSaleData> {
+  return getJson<FlashSaleData>("/campaigns/current/flash-sale");
 }
 
-// "Just For You" অংশের সব product, নির্দিষ্ট ক্রমে
+// "Just For You"-র সব product (নতুনটা আগে) — Tashfiq-এর product API
 export async function getJustForYouProducts(): Promise<Product[]> {
-  return justForYouOrder.map(findProduct); // id-র list → product-এর list
+  return getJson<Product[]>("/products");
+}
+
+// homepage-এর ডান পাশের card-এর voucher
+export async function getHomeVouchers(): Promise<Voucher[]> {
+  return getJson<Voucher[]>("/vouchers?placement=home");
+}
+
+// /vouchers page: চলমান সব voucher
+export async function getLiveVouchers(): Promise<Voucher[]> {
+  return getJson<Voucher[]>("/vouchers");
+}
+
+// /campaigns page: চলমান + আসন্ন campaign
+export async function getOpenCampaigns(): Promise<Campaign[]> {
+  return getJson<Campaign[]>("/campaigns");
+}
+
+// একটা campaign-এর page-এর data; না থাকলে null (page তখন "not found" দেখায়)
+export async function getCampaign(slug: string): Promise<CampaignDetail | null> {
+  const response = await fetch(await apiUrl(`/campaigns/${encodeURIComponent(slug)}`), { cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Backend request failed: campaign ${slug} (${response.status})`);
+  return (await response.json()) as CampaignDetail;
 }

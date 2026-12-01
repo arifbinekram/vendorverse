@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VendorStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum StoreStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// Stores seller details; one vendor can own multiple stores.
+model Vendor {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  displayName  String
+  contactEmail String?      @unique
+  phone        String?
+  status       VendorStatus @default(ACTIVE)
+  stores       Store[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+// Stores shop details and links each shop to its vendor.
+model Store {
+  id          String      @id @default(cuid())
+  vendorId    String
+  vendor      Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  slug        String
+  name        String
+  description String?
+  logoUrl     String?
+  location    String
+  status      StoreStatus @default(ACTIVE)
+  products    Product[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([vendorId, slug])
+  @@index([vendorId, status])
+}
+
+// Stores product categories; one category can contain many products.
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  icon        String? // category-র ছোট ছবি (homepage menu আর tile-এ দেখায়)
+  sidebarRank Int? // homepage-এর বাম menu-তে কত নম্বরে দেখাবে (null = দেখাবে না)
+  tileRank    Int? // "Categories" tile-এ কত নম্বরে দেখাবে (null = দেখাবে না)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Stores product details and links each product to its store and category.
+model Product {
+  id            String        @id @default(cuid())
+  slug          String
+  title         String
+  image         String
+  imageBg       String        @default("#f4f3f8")
+  price         Int
+  originalPrice Int
+  rating        Float         @default(0)
+  reviews       Int           @default(0)
+  sold          Int           @default(0)
+  stockQuantity Int           @default(0)
+  categoryId    String
+  category      Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  storeId       String
+  store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  isMall        Boolean       @default(false)
+  freeDelivery  Boolean       @default(false)
+  isFlashSale   Boolean       @default(false)
+  soldPercent   Int           @default(0)
+  status        ProductStatus @default(ACTIVE)
+  campaignItems CampaignProduct[] // এই product কোন কোন campaign-এ আছে
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([storeId, slug])
+  @@index([createdAt])
+  @@index([isFlashSale, createdAt])
+  @@index([storeId, status])
+  @@index([categoryId, status])
+}
+
+// ==================== Marketing Campaign (Arif) ====================
+
+// Campaign-এর ধরন: বড় sale (12.12), অল্প সময়ের Flash Sale, বা নির্দিষ্ট বিষয়ের সপ্তাহ
+enum CampaignType {
+  MEGA_SALE
+  FLASH_SALE
+  THEME_WEEK
+}
+
+// Voucher-এর ধরন: নির্দিষ্ট টাকা ছাড়, % ছাড়, বা free delivery
+enum VoucherType {
+  AMOUNT_OFF
+  PERCENT_OFF
+  FREE_SHIPPING
+}
+
+// একটা campaign (যেমন "12.12 Grand Sale") — কখন শুরু, কখন শেষ, banner-এ কী লেখা
+model Campaign {
+  id          String            @id @default(cuid())
+  slug        String            @unique // URL-এর নাম: /campaign/12-12-grand-sale
+  name        String // admin page-এ দেখানো নাম
+  type        CampaignType      @default(MEGA_SALE)
+  tag         String // banner-এর উপরের ছোট লেখা
+  title       String // banner-এর বড় হলুদ লেখা, যেমন "12.12"
+  subtitle    String // banner-এর বড় সাদা লেখা, যেমন "GRAND SALE"
+  description String // banner-এর নিচের এক লাইন
+  ctaLabel    String            @default("Shop Now") // banner button-এর লেখা
+  background  String // banner-এর CSS gradient
+  images      String[] // banner-এর ডান পাশের ছবিগুলো
+  startsAt    DateTime // কখন শুরু
+  endsAt      DateTime // কখন শেষ
+  isActive    Boolean           @default(true) // admin চাইলে বন্ধ রাখতে পারে
+  showOnHome  Boolean           @default(true) // homepage-এর banner slider-এ দেখাবে কিনা
+  sortOrder   Int               @default(0) // banner-এর ক্রম (ছোট সংখ্যা আগে)
+  products    CampaignProduct[]
+  vouchers    Voucher[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([isActive, startsAt, endsAt])
+}
+
+// কোন product কোন campaign-এ, campaign-এর সময় কত দামে, কতগুলো রাখা আছে
+model CampaignProduct {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  dealPrice  Int // campaign চলাকালীন দাম (৳)
+  stockLimit Int      @default(100) // campaign-এর জন্য কতগুলো রাখা হয়েছে
+  soldCount  Int      @default(0) // campaign-এ কতগুলো বিক্রি হলো (progress bar)
+  sortOrder  Int      @default(0) // page-এ কোন ক্রমে দেখাবে
+
+  @@unique([campaignId, productId]) // এক campaign-এ একই product দুইবার নয়
+}
+
+// Voucher (যেমন SAVE150) — কত ছাড়, কত টাকা কিনলে, কতজন নিতে পারবে
+model Voucher {
+  id            String         @id @default(cuid())
+  code          String         @unique // checkout-এ লেখার code
+  title         String // দেখানোর লেখা, যেমন "৳150 OFF"
+  type          VoucherType
+  value         Int // AMOUNT_OFF-এ টাকা, PERCENT_OFF-এ %
+  minSpend      Int            @default(0) // অন্তত কত টাকা কিনতে হবে
+  maxDiscount   Int? // % voucher-এ সর্বোচ্চ কত টাকা ছাড়
+  totalQuantity Int            @default(1000) // মোট কতজন collect করতে পারবে
+  claimedCount  Int            @default(0) // কতজন collect করেছে
+  usedCount     Int            @default(0) // কতবার order-এ ব্যবহার হয়েছে
+  startsAt      DateTime
+  endsAt        DateTime
+  isActive      Boolean        @default(true)
+  showOnHome    Boolean        @default(false) // homepage-এর ডান পাশের card-এ দেখাবে কিনা
+  campaignId    String? // কোন campaign-এর voucher (না থাকলে সব জায়গায় চলে)
+  campaign      Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  claims        VoucherClaim[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+// কোন visitor কোন voucher collect করেছে (login না থাকায় browser-এর visitorId দিয়ে চেনা)
+model VoucherClaim {
+  id        String    @id @default(cuid())
+  voucherId String
+  voucher   Voucher   @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  visitorId String
+  claimedAt DateTime  @default(now())
+  usedAt    DateTime? // order-এ ব্যবহার করলে সময়টা বসে
+
+  @@unique([voucherId, visitorId]) // একজন একটা voucher একবারই নিতে পারে
+}
+
+// VV Coins-এর daily check-in — প্রতিদিন একটা row
+model CoinCheckIn {
+  id        String   @id @default(cuid())
+  visitorId String
+  day       String // "2026-12-02" — দিনে একবারই check-in
+  coins     Int // সেদিন কত coin পেল
+  createdAt DateTime @default(now())
+
+  @@unique([visitorId, day])
+}
+
+// ==================== Help Center (Al Nahian) ====================
+// frontend/prisma/schema.prisma-র একই দুইটা table এখানেও রাখা হলো,
+// যাতে backend থেকে `prisma db push` চালালে help center-এর table মুছে না যায় (এক database, এক schema)
+
+model SupportConversation {
+  id        String           @id @default(cuid())
+  visitorId String?
+  subject   String           @default("Help Center conversation")
+  language  String           @default("en")
+  status    String           @default("open")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  messages  SupportMessage[]
+
+  @@index([visitorId, updatedAt])
+}
+
+model SupportMessage {
+  id             String              @id @default(cuid())
+  conversationId String
+  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String              @db.Text
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId, createdAt])
+}

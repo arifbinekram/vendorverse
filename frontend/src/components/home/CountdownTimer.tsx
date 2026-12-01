@@ -1,32 +1,41 @@
 "use client"; // প্রতি সেকেন্ডে সময় বদলায় — browser-এ চলতে হবে
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-// Flash Sale-এর slot প্রতি ৪ ঘণ্টায় বদলায় (12AM, 4AM, 8AM, 12PM, 4PM, 8PM)
-const SLOT_HOURS = 4;
-
-// এখনকার slot কখন শেষ হবে তা বের করা
-function getSlotEnd(now: Date): Date {
-  const end = new Date(now); // এখনকার সময়ের কপি
-  end.setMinutes(0, 0, 0); // মিনিট-সেকেন্ড শূন্য
-  end.setHours(Math.floor(now.getHours() / SLOT_HOURS) * SLOT_HOURS + SLOT_HOURS); // পরের slot-এর শুরু
-  return end; // 24 হলে নিজে থেকেই পরের দিনের 12AM হয়ে যায়
-}
+type CountdownTimerProps = {
+  endsAt: string; // কোন সময় পর্যন্ত গুনবে (database-এর campaign সময়, ISO)
+  label?: string; // সামনের লেখা: "Ending in" / "Starts in"
+  tone?: "dark" | "light"; // সাদা background-এ dark, রঙিন banner-এ light
+};
 
 // 5 → "05"
 const pad = (value: number) => String(value).padStart(2, "0");
 
-// "Ending in 02 : 14 : 37" — কালো ছোট বাক্সে ঘণ্টা : মিনিট : সেকেন্ড
-export default function CountdownTimer() {
+// সেকেন্ড → ["2d", "05", "14", "37"] (১ দিনের কম হলে দিনের ঘর থাকে না)
+function toParts(seconds: number): string[] {
+  const days = Math.floor(seconds / 86400);
+  const time = [Math.floor((seconds % 86400) / 3600), Math.floor((seconds % 3600) / 60), seconds % 60].map(pad);
+  return days > 0 ? [`${days}d`, ...time] : time;
+}
+
+// "Ending in 02 : 14 : 37" — কালো ছোট বাক্সে (দিন) ঘণ্টা : মিনিট : সেকেন্ড
+export default function CountdownTimer({ endsAt, label = "Ending in", tone = "dark" }: CountdownTimerProps) {
+  const router = useRouter();
   // শুরুতে null — server-এ সময় হিসাব করি না (তাহলে browser-এর সময়ের সাথে মিলত না)
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   useEffect(() => {
+    const target = new Date(endsAt).getTime(); // শেষ হওয়ার মুহূর্ত
+    let refreshed = false;
     // বাকি সেকেন্ড হিসাব করে state-এ রাখা
     const tick = () => {
-      const now = new Date();
-      const left = Math.floor((getSlotEnd(now).getTime() - now.getTime()) / 1000);
-      setSecondsLeft(Math.max(0, left));
+      const left = Math.max(0, Math.floor((target - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0 && !refreshed) {
+        refreshed = true;
+        router.refresh(); // সময় শেষ → server থেকে page নতুন করে (campaign-এর অবস্থা বদলে যাবে)
+      }
     };
     const first = setTimeout(tick, 0); // প্রথমবার সাথে সাথেই
     const timer = setInterval(tick, 1000); // তারপর প্রতি সেকেন্ডে
@@ -34,21 +43,21 @@ export default function CountdownTimer() {
       clearTimeout(first); // component সরে গেলে timer বন্ধ
       clearInterval(timer);
     };
-  }, []);
+  }, [endsAt, router]);
 
-  // সেকেন্ড থেকে ঘণ্টা, মিনিট, সেকেন্ড আলাদা করা
-  const parts =
-    secondsLeft === null
-      ? ["--", "--", "--"] // হিসাব হওয়ার আগে
-      : [Math.floor(secondsLeft / 3600), Math.floor((secondsLeft % 3600) / 60), secondsLeft % 60].map(pad);
+  const parts = secondsLeft === null ? ["--", "--", "--"] : toParts(secondsLeft);
+  const hasDays = parts.length === 4; // প্রথম ঘরটা দিন কিনা
 
   return (
-    <span className="flex items-center gap-1 text-xs text-muted" aria-live="off">
-      <span className="mr-1 hidden sm:inline">Ending in</span>
+    <span className={`flex items-center gap-1 text-xs ${tone === "light" ? "text-white/85" : "text-muted"}`} aria-live="off">
+      <span className="mr-1 hidden sm:inline">{label}</span>
       {parts.map((part, i) => (
         <span key={i} className="flex items-center gap-1">
           <span className="rounded-md bg-ink px-1.5 py-1 font-bold tabular-nums text-white">{part}</span>
-          {i < 2 && <b className="text-ink">:</b>}
+          {/* ঘণ্টা:মিনিট:সেকেন্ডের মাঝে ":" — দিনের পরে নয় */}
+          {i < parts.length - 1 && !(hasDays && i === 0) && (
+            <b className={tone === "light" ? "text-white" : "text-ink"}>:</b>
+          )}
         </span>
       ))}
     </span>

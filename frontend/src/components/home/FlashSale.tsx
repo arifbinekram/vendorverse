@@ -2,12 +2,16 @@ import { Zap } from "lucide-react";
 import Link from "next/link";
 
 import FlashSaleCard from "@/components/product/FlashSaleCard";
-import type { FlashSaleProduct } from "@/types";
+import type { FlashSaleData } from "@/types";
 
 import CountdownTimer from "./CountdownTimer";
 
-// "Flash Sale" অংশ: শিরোনাম, চলমান countdown, "SHOP ALL" button, আর ৬টা card
-export default function FlashSale({ products }: { products: FlashSaleProduct[] }) {
+// "Flash Sale" অংশ: শিরোনাম, countdown (campaign শেষ হওয়া পর্যন্ত), "SHOP ALL" button, আর ৬টা card
+// data আসে database-এর FLASH_SALE campaign থেকে; কোনো Flash Sale না চললে অংশটাই লুকানো থাকে
+export default function FlashSale({ flashSale }: { flashSale: FlashSaleData }) {
+  const { campaign, products } = flashSale;
+  if (!campaign || products.length === 0) return null;
+
   return (
     <section aria-labelledby="flash-sale-title">
       {/* উপরের সারি */}
@@ -19,9 +23,9 @@ export default function FlashSale({ products }: { products: FlashSaleProduct[] }
           <Zap size={12} strokeWidth={2.4} aria-hidden="true" />
           On Sale Now
         </span>
-        <CountdownTimer />
+        <CountdownTimer endsAt={campaign.endsAt} />
         <Link
-          href="/flash-sale"
+          href={`/campaign/${campaign.slug}`}
           className="ml-auto rounded-md border border-accent-500 px-3 py-1.5 text-xs font-semibold text-accent-600 hover:bg-accent-50"
         >
           SHOP ALL PRODUCTS
@@ -30,7 +34,7 @@ export default function FlashSale({ products }: { products: FlashSaleProduct[] }
 
       {/* card-এর grid: mobile-এ ২টা, tablet-এ ৩টা, বড় screen-এ ৬টা পাশাপাশি */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {products.map((product) => (
+        {products.slice(0, 6).map((product) => (
           <FlashSaleCard key={product.id} product={product} />
         ))}
       </div>

@@ -1,8 +1,27 @@
-import type { Product } from "@/types";
+// আগে এই data frontend/src/data/products.ts-এ ছিল (sample data — website সরাসরি এখান থেকে পড়ত)।
+// এখন এটা শুধু seed-এর কাজে লাগে: `npm run db:seed` এগুলো PostgreSQL-এ ঢোকায়, তারপর website শুধু database থেকে পড়ে।
 
-// Mock product list — backend (NestJS API) তৈরি না হওয়া পর্যন্ত এই data দিয়ে UI চলবে
-// image: এখন placeholder SVG; পরে seller-এর আসল product photo-র URL বসবে
-export const products: Product[] = [
+// seed-এর জন্য একটা product-এর আকার
+export type SeedProduct = {
+  id: string; // product-এর id, যেমন "p001"
+  slug: string; // URL-এর নাম
+  title: string; // পুরো নাম
+  image: string; // ছবির path
+  imageBg: string; // ছবির পেছনের রং
+  price: number; // এখনকার দাম (৳)
+  originalPrice: number; // আগের দাম (৳)
+  rating: number; // গড় rating
+  reviews: number; // কতজন rating দিয়েছে
+  sold: number; // মোট বিক্রি
+  category: string; // category-র slug
+  store: string; // দোকানের নাম (vendor-এর নামও এটাই ধরা হয়)
+  location: string; // দোকানের শহর
+  isMall?: boolean; // VV Mall হলে true
+  freeDelivery?: boolean; // free delivery হলে true
+};
+
+// ৪৮টা product (নাম, দাম, rating, দোকান)
+export const products: SeedProduct[] = [
   {
     id: "p001",
     slug: "airbeat-pro-anc-wireless-earbuds-40h-playtime-enc-mic",
@@ -752,7 +771,7 @@ export const products: Product[] = [
   },
 ];
 
-// Flash Sale-এ কোন product, আর flash stock-এর কত % বিক্রি হয়ে গেছে
+// Flash Sale campaign-এ কোন product, আর flash stock-এর কত % বিক্রি হয়ে গেছে
 export const flashSaleItems: { productId: string; soldPercent: number }[] = [
   { productId: "p001", soldPercent: 82 },
   { productId: "p003", soldPercent: 64 },
@@ -762,7 +781,7 @@ export const flashSaleItems: { productId: string; soldPercent: number }[] = [
   { productId: "p019", soldPercent: 58 },
 ];
 
-// "Just For You" অংশে product-গুলো কোন ক্রমে দেখাবে (পরে AI personalization এই ক্রম ঠিক করবে)
+// "Just For You"-তে কোন ক্রমে দেখাবে — seed এই ক্রমে createdAt বসায় (প্রথমটা সবচেয়ে নতুন)
 export const justForYouOrder: string[] = [
   "p002", "p004", "p005", "p007", "p017", "p012", "p010", "p014",
   "p026", "p022", "p030", "p034", "p016", "p037", "p011", "p027",

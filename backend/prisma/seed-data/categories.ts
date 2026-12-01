@@ -1,7 +1,14 @@
-import type { Category } from "@/types";
+// আগে frontend/src/data/categories.ts-এ ছিল; এখন seed এগুলো database-এর Category table-এ ঢোকায়
+
+// seed-এর জন্য একটা category-র আকার
+export type SeedCategory = {
+  slug: string; // URL-এর নাম
+  name: string; // দেখানোর নাম
+  icon: string; // ছোট ছবির path
+};
 
 // বাম পাশের category menu (Daraz-এর মতো ১২টা বড় বিভাগ)
-export const sidebarCategories: Category[] = [
+export const sidebarCategories: SeedCategory[] = [
   { slug: "womens-girls-fashion", name: "Women's & Girls' Fashion", icon: "/images/mock/dress.svg" },
   { slug: "mens-boys-fashion", name: "Men's & Boys' Fashion", icon: "/images/mock/t-shirt.svg" },
   { slug: "health-beauty", name: "Health & Beauty", icon: "/images/mock/lipstick.svg" },
@@ -17,7 +24,7 @@ export const sidebarCategories: Category[] = [
 ];
 
 // "Categories" অংশের ১৬টা ছোট tile
-export const categoryTiles: Category[] = [
+export const categoryTiles: SeedCategory[] = [
   { slug: "smartphones", name: "Smartphones", icon: "/images/mock/mobile-phone.svg" },
   { slug: "earbuds", name: "Earbuds", icon: "/images/mock/headphone.svg" },
   { slug: "smart-watches", name: "Smart Watches", icon: "/images/mock/watch.svg" },

@@ -14,7 +14,9 @@ export type Product = {
   sold: number; // মোট কতগুলো বিক্রি হয়েছে
   category: string; // কোন category-র (slug)
   store: string; // কোন seller-এর দোকান
+  vendor?: string; // দোকানটির মালিক vendor
   location: string; // seller কোন শহর থেকে পাঠায়
+  stockQuantity?: number; // available catalog stock
   isMall?: boolean; // VV Mall (official brand) হলে true
   freeDelivery?: boolean; // free delivery থাকলে true
 };
@@ -42,4 +44,88 @@ export type Banner = {
   href: string; // button চাপলে কোথায় যাবে
   background: string; // slide-এর CSS gradient
   images: string[]; // ডান পাশে সাজানো ছবিগুলো (প্রথমটা সবচেয়ে বড়)
+};
+
+// ==================== Marketing Campaign ====================
+
+// campaign-এর অবস্থা (backend সময় দেখে হিসাব করে পাঠায়)
+export type CampaignStatus = "UPCOMING" | "LIVE" | "ENDED" | "OFF";
+export type CampaignType = "MEGA_SALE" | "FLASH_SALE" | "THEME_WEEK";
+
+// একটা campaign (banner-এর লেখা, সময়, অবস্থা)
+export type Campaign = {
+  id: string;
+  slug: string; // URL: /campaign/{slug}
+  name: string;
+  type: CampaignType;
+  tag: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  ctaLabel: string;
+  background: string;
+  images: string[];
+  startsAt: string; // ISO সময়
+  endsAt: string;
+  isActive: boolean;
+  showOnHome: boolean;
+  sortOrder: number;
+  status: CampaignStatus;
+  productCount?: number; // list-এ থাকে
+  voucherCount?: number;
+};
+
+// campaign-এর product: দাম = campaign-এর দাম, সাথে stock আর বিক্রির হিসাব
+export type CampaignProduct = FlashSaleProduct & {
+  regularPrice: number; // campaign ছাড়া দাম
+  stockLimit: number;
+  soldCount: number;
+};
+
+export type VoucherType = "AMOUNT_OFF" | "PERCENT_OFF" | "FREE_SHIPPING";
+export type VoucherStatus = "UPCOMING" | "LIVE" | "ENDED" | "OFF" | "SOLD_OUT";
+
+// একটা voucher
+export type Voucher = {
+  id: string;
+  code: string; // checkout-এ লেখার code
+  title: string; // যেমন "৳150 OFF"
+  type: VoucherType;
+  value: number;
+  minSpend: number;
+  maxDiscount: number | null;
+  totalQuantity: number;
+  claimedCount: number;
+  usedCount: number;
+  remaining: number; // আর কতজন collect করতে পারবে
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+  showOnHome: boolean;
+  campaignId: string | null;
+  campaign: { slug: string; name: string } | null;
+  status: VoucherStatus;
+  condition: string; // যেমন "Min. spend ৳1,499"
+};
+
+// homepage-এর Flash Sale: চলমান flash campaign (না থাকলে null) আর তার product
+export type FlashSaleData = {
+  campaign: Campaign | null;
+  products: FlashSaleProduct[];
+};
+
+// campaign page-এর সব data
+export type CampaignDetail = {
+  campaign: Campaign;
+  products: CampaignProduct[];
+  vouchers: Voucher[];
+};
+
+// VV Coins check-in-এর অবস্থা
+export type CoinStatus = {
+  streak: number; // টানা কত দিন
+  checkedInToday: boolean;
+  balance: number; // মোট coin
+  rewards: number[]; // ৭ দিনের coin
+  nextReward: number; // পরের check-in-এ কত
 };
