@@ -51,9 +51,10 @@ public/images/mock/       # placeholder product images (SVG)
 
 ## Product API
 
-Components never import from `src/data/` directly — they get product data from
-`src/lib/api.ts`. When `API_URL` is set, that data layer fetches the NestJS API with
-cache disabled so new products show up on the next page request. The admin form
+There is no sample data in the frontend. Pages get their data from `src/lib/api.ts`,
+which fetches the NestJS API (`API_URL`) with cache disabled, so changes saved in
+PostgreSQL show up on the next page request. Browser-side actions (collect voucher,
+check-in, admin) go through the same-origin proxy `src/app/api/backend/[...path]/route.ts`. The admin form
 submits through a same-origin Next.js route and does not store the admin token.
 
 See [`../docs/PRODUCT_DEMO.md`](../docs/PRODUCT_DEMO.md) for database setup and the

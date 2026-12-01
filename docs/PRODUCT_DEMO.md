@@ -52,8 +52,9 @@ PostgreSQL version).
    record is stored in PostgreSQL and appears in the homepage catalog. Mark it as
    a Flash Sale item if you want it in that section too.
 
-The starter seed creates one example product. Seed is safe to rerun; it will not
-duplicate that example row.
+The seed loads the full homepage catalog (28 categories, 48 products with their
+vendors and stores) plus the marketing campaigns and vouchers. Seed is safe to rerun;
+it updates rows instead of duplicating them and resets campaign dates relative to today.
 
 ## Catalog data model
 

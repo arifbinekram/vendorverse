@@ -1,0 +1,17 @@
+import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+
+import { CategoriesService } from "./categories.service";
+
+@Controller("categories")
+export class CategoriesController {
+  constructor(private readonly categories: CategoriesService) {}
+
+  // GET /api/categories?placement=sidebar (বাম menu) বা ?placement=tiles ("Categories" অংশ)
+  @Get()
+  list(@Query("placement") placement?: string) {
+    if (placement !== "sidebar" && placement !== "tiles") {
+      throw new BadRequestException('placement must be "sidebar" or "tiles".');
+    }
+    return this.categories.list(placement);
+  }
+}

@@ -34,8 +34,14 @@ Then open http://localhost:3000.
 ## Product database demo
 
 The product entry flow and deployment steps are documented in
-[`docs/PRODUCT_DEMO.md`](docs/PRODUCT_DEMO.md). The frontend uses local mock data when
-`API_URL` is unset; set it to the backend URL to read live PostgreSQL products.
+[`docs/PRODUCT_DEMO.md`](docs/PRODUCT_DEMO.md). All homepage data (banners, categories,
+Flash Sale, products, vouchers, VV Coins) comes from the local PostgreSQL database through the
+NestJS API, so the frontend needs `API_URL` set and the backend running.
+
+## Marketing campaigns
+
+Campaigns, the Flash Sale, vouchers and VV Coins are documented in
+[`docs/MARKETING_CAMPAIGN.md`](docs/MARKETING_CAMPAIGN.md).
 
 ## Tech stack
 
