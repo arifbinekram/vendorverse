@@ -3,19 +3,22 @@
 // code-এর ভেতরে কোনো sample data নেই — admin কিছু বদলালে page refresh করলেই নতুন data দেখা যায়।
 // (এই function-গুলো server-এ চলে; browser থেকে backend-এ যেতে হলে lib/backend.ts দেখো)
 
+import { connection } from "next/server";
+
 import type { Banner, Campaign, CampaignDetail, Category, FlashSaleData, Product, Voucher } from "@/types";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, ""); // যেমন http://localhost:4000 (frontend/.env.local থেকে)
 
 // backend-এর URL ঠিক করা; না থাকলে পরিষ্কার error
-function apiUrl(path: string): string {
+async function apiUrl(path: string): Promise<string> {
+  await connection(); // build-এর সময় এখানে থামে — data শুধু user-এর request এলে আনা হয়, তাই build-এ API_URL লাগে না
   if (!API_URL) throw new Error("API_URL is not set. Add API_URL=http://localhost:4000 to frontend/.env.local");
   return `${API_URL}/api${path}`;
 }
 
 // backend থেকে JSON আনা — cache: "no-store" মানে প্রতিবার database-এর নতুন data
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(apiUrl(path), { cache: "no-store" });
+  const response = await fetch(await apiUrl(path), { cache: "no-store" });
   if (!response.ok) throw new Error(`Backend request failed: ${path} (${response.status} ${response.statusText})`);
   return (await response.json()) as T;
 }
@@ -78,7 +81,7 @@ export async function getOpenCampaigns(): Promise<Campaign[]> {
 
 // একটা campaign-এর page-এর data; না থাকলে null (page তখন "not found" দেখায়)
 export async function getCampaign(slug: string): Promise<CampaignDetail | null> {
-  const response = await fetch(apiUrl(`/campaigns/${encodeURIComponent(slug)}`), { cache: "no-store" });
+  const response = await fetch(await apiUrl(`/campaigns/${encodeURIComponent(slug)}`), { cache: "no-store" });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Backend request failed: campaign ${slug} (${response.status})`);
   return (await response.json()) as CampaignDetail;
