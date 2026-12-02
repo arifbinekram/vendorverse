@@ -7,6 +7,7 @@ import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import SupportButton from "@/components/layout/SupportButton";
 import TopBar from "@/components/layout/TopBar";
+import { CartProvider } from "@/components/cart/CartProvider";
 
 // Browser tab-এর title আর Google-এর জন্য description
 export const metadata: Metadata = {
@@ -22,14 +23,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-screen flex-col bg-page font-sans text-ink antialiased">
         {/* সবার উপরের পাতলা বেগুনি bar */}
         <TopBar />
-        {/* Logo + search + cart (scroll করলেও উপরে আটকে থাকে) */}
-        <Header />
-        {/* Categories আর campaign link-এর সাদা bar */}
-        <CategoryNav />
-        {/* এখানে প্রতিটা page-এর নিজের content বসে (homepage = page.tsx) */}
-        <main className="flex-1">{children}</main>
-        {/* নিচের footer */}
-        <Footer />
+        <CartProvider>
+          <Header />
+          <CategoryNav />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </CartProvider>
         {/* ডান-নিচের ভাসমান AI support button */}
         <SupportButton />
       </body>

@@ -1,5 +1,8 @@
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsObject,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -86,4 +89,43 @@ export class CreateProductDto {
   @Min(0)
   @Max(100)
   soldPercent?: number;
+
+  // Add to imports from "class-validator":
+// ArrayMaxSize, IsArray, IsObject
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  brand?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  description?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @Matches(/^(https?:\/\/|\/images\/)[^\s]+$/i, {
+    each: true,
+    message: "each image must be an http(s) URL or a path under /images/.",
+  })
+  images?: string[];
+
+  @IsOptional()
+  @IsObject()
+  specifications?: Record<string, string>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  warranty?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(90)
+  returnDays?: number;
 }

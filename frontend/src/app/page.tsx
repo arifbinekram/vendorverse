@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 
 import CategoryGrid from "@/components/home/CategoryGrid";
 import FlashSale from "@/components/home/FlashSale";
@@ -26,6 +27,8 @@ export default function HomePage() {
 }
 
 async function HomeContent() {
+  await connection();
+
   // সব data একসাথে আনা — একটার জন্য আরেকটা অপেক্ষা করে না (Promise.all)
   const [banners, sidebarCategories, flashSale, categoryTiles, justForYouProducts, homeVouchers] = await Promise.all([
     getBanners(), // চলমান campaign-এর banner
