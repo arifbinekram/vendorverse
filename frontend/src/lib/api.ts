@@ -5,7 +5,20 @@
 
 import { connection } from "next/server";
 
-import type { Banner, Campaign, CampaignDetail, Category, FlashSaleData, Product, ProductDetail, Voucher } from "@/types";
+import type {
+  Banner,
+  BrowseParams,
+  BrowseResult,
+  Campaign,
+  CampaignDetail,
+  Category,
+  CategoryDetail,
+  CategoryNode,
+  FlashSaleData,
+  Product,
+  ProductDetail,
+  Voucher,
+} from "@/types";
 
 const API_URL = process.env.API_URL?.replace(/\/$/, ""); // যেমন http://localhost:4000 (frontend/.env.local থেকে)
 
@@ -93,4 +106,28 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Backend request failed: product ${slug} (${response.status} ${response.statusText})`);
   return (await response.json()) as ProductDetail;
+}
+
+// ==================== Search / Category / New Arrivals ====================
+
+// search, category আর New Arrivals page-এর product list (filter আর sort URL থেকে আসে)
+export async function browseProducts(params: BrowseParams): Promise<BrowseResult> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value)); // খালি filter পাঠাই না
+  }
+  return getJson<BrowseResult>(`/browse?${query.toString()}`);
+}
+
+// /categories page: সব category, বড়-ছোট সাজানো
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  return getJson<CategoryNode[]>("/categories/tree");
+}
+
+// একটা category-র তথ্য; না থাকলে null (page তখন "not found" দেখায়)
+export async function getCategory(slug: string): Promise<CategoryDetail | null> {
+  const response = await fetch(await apiUrl(`/categories/${encodeURIComponent(slug)}`), { cache: "no-store" });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Backend request failed: category ${slug} (${response.status})`);
+  return (await response.json()) as CategoryDetail;
 }

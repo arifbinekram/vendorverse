@@ -20,7 +20,7 @@ export default function CampaignPage({ params }: PageProps<"/campaign/[slug]">) 
 async function CampaignContent({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params; // URL থেকে slug
   const data = await getCampaign(slug);
-  if (!data) notFound(); // এমন campaign নেই বা বন্ধ → "coming soon" page
+  if (!data) notFound(); // এমন campaign নেই বা বন্ধ → "not found" page
 
   const { campaign, products, vouchers } = data;
   const isFlash = campaign.type === "FLASH_SALE"; // Flash Sale-এ বিক্রির bar-ওয়ালা card

@@ -1,5 +1,5 @@
 import { OrderStatus } from "@prisma/client";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -9,6 +9,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Length,
   Matches,
   Max,
   MaxLength,
@@ -67,6 +68,18 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(20)
   postalCode?: string;
+
+  // Marketing Campaign (Arif): checkout-এ দেওয়া voucher আর কোন browser collect করেছে
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
+  @IsString()
+  @Length(3, 20)
+  voucherCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  visitorId?: string;
 }
 
 export class GuestOrderLookupDto {

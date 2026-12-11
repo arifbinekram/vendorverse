@@ -1,10 +1,26 @@
-// Voucher-এর সব কাজ: চলমান voucher দেখানো, collect, checkout-এ যাচাই, আর admin-এর create/update/delete
+// Voucher-এর সব কাজ: চলমান voucher দেখানো, collect, checkout-এ যাচাই ও ব্যবহার, আর admin-এর create/update/delete
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
-import { RedeemVoucherDto, ValidateVoucherDto, VoucherDto } from "./voucher.dto";
+import { VoucherDto } from "./voucher.dto";
 import { calculateDiscount, getVoucherStatus, toVoucherView } from "./voucher-view";
+
+// সাধারণ database client বা transaction-এর client — দুটোই চলে
+type Db = Prisma.TransactionClient;
+
+// checkout-এ voucher যাচাইয়ের জন্য যা লাগে
+export type CheckoutVoucherInput = {
+  code: string; // customer-এর লেখা code
+  visitorId?: string; // কোন browser (collect কে করেছে)
+  subtotal: number; // product-গুলোর মোট দাম (campaign দামসহ)
+  shippingFee: number; // delivery charge (FREE_SHIPPING voucher-এর জন্য)
+};
+
+// যাচাইয়ের ফল: ঠিক থাকলে কত ছাড়, না থাকলে কেন নয়
+export type VoucherCheck =
+  | { ok: true; claimId: string; voucherId: string; code: string; title: string; discount: number }
+  | { ok: false; message: string };
 
 // voucher-এর সাথে তার campaign-এর নাম আর slug
 const withCampaign = { campaign: { select: { slug: true, name: true } } } satisfies Prisma.VoucherInclude;
@@ -54,56 +70,44 @@ export class VouchersService {
     });
   }
 
-  // Checkout-এ code যাচাই আর কত ছাড় হবে তার হিসাব (Orders module এটা ডাকবে)
-  async validate({ code, subtotal, visitorId }: ValidateVoucherDto) {
-    const voucher = await this.prisma.voucher.findUnique({ where: { code } });
-    if (!voucher) return { valid: false, code, message: "Voucher code not found." };
+  // Checkout-এর নিয়ম: code আছে? এই visitor collect করেছে? আগে ব্যবহার করেনি? সময় ঠিক? min spend পূরণ?
+  // Checkout page-এর হিসাব (quote) আর আসল order — দুই জায়গাতেই এই একই function, তাই দুই জায়গায় একই ছাড়
+  async checkForCheckout(db: Db, input: CheckoutVoucherInput): Promise<VoucherCheck> {
+    const code = input.code.trim().toUpperCase(); // "save150 " → "SAVE150"
+    const voucher = await db.voucher.findUnique({ where: { code } });
+    if (!voucher) return { ok: false, message: "Voucher code not found." };
 
-    const claim = visitorId
-      ? await this.prisma.voucherClaim.findUnique({ where: { voucherId_visitorId: { voucherId: voucher.id, visitorId } } })
+    const claim = input.visitorId
+      ? await db.voucherClaim.findUnique({ where: { voucherId_visitorId: { voucherId: voucher.id, visitorId: input.visitorId } } })
       : null;
-    if (claim?.usedAt) return { valid: false, code, message: "You have already used this voucher." };
+    if (!claim) return { ok: false, message: "Collect this voucher first from the Vouchers page." }; // আগে collect করতে হয়
+    if (claim.usedAt) return { ok: false, message: "You have already used this voucher." }; // একজন একবারই
 
     const status = getVoucherStatus(voucher);
-    const usable = status === "LIVE" || (status === "SOLD_OUT" && claim !== null); // collect করা থাকলে sold out-এও চলে
-    if (!usable) {
-      const reason = status === "UPCOMING" ? "This voucher has not started yet." : "This voucher is not active now.";
-      return { valid: false, code, message: reason };
-    }
-    if (subtotal < voucher.minSpend) {
-      return { valid: false, code, message: `Add ৳${voucher.minSpend - subtotal} more to use this voucher.` };
+    if (status === "UPCOMING") return { ok: false, message: "This voucher has not started yet." };
+    if (status !== "LIVE" && status !== "SOLD_OUT") return { ok: false, message: "This voucher has expired." }; // collect করা থাকলে sold out-এও চলে
+    if (input.subtotal < voucher.minSpend) {
+      return { ok: false, message: `Add ৳${voucher.minSpend - input.subtotal} more to use this voucher.` };
     }
 
-    const { discount, freeShipping } = calculateDiscount(voucher, subtotal);
-    return {
-      valid: true,
-      code: voucher.code,
-      title: voucher.title,
-      type: voucher.type,
-      discount, // কত টাকা কমবে
-      freeShipping, // delivery charge মাফ কিনা
-      message: freeShipping ? "Free shipping applied." : `৳${discount} discount applied.`,
-    };
+    const { discount, freeShipping } = calculateDiscount(voucher, input.subtotal);
+    const amount = freeShipping ? input.shippingFee : discount; // free shipping = delivery charge-এর সমান ছাড়
+    if (amount <= 0) return { ok: false, message: "Your order already has free delivery." };
+    return { ok: true, claimId: claim.id, voucherId: voucher.id, code: voucher.code, title: voucher.title, discount: amount };
   }
 
-  // Order place হওয়ার পর: voucher "ব্যবহার হয়েছে" লিখে রাখা
-  async redeem({ code, visitorId }: RedeemVoucherDto) {
-    const voucher = await this.prisma.voucher.findUnique({ where: { code } });
-    if (!voucher) throw new NotFoundException("Voucher code not found.");
+  // Order place হওয়ার সময় (order-এর transaction-এর ভেতরে): যাচাই + "ব্যবহার হয়েছে" লেখা — সব একসাথে, নয়তো কিছুই না
+  async redeemAtCheckout(tx: Db, input: CheckoutVoucherInput) {
+    const check = await this.checkForCheckout(tx, input);
+    if (!check.ok) throw new BadRequestException(check.message); // ভুল voucher → order হবে না
 
-    return this.prisma.$transaction(async (tx) => {
-      if (visitorId) {
-        const claim = await tx.voucherClaim.findUnique({ where: { voucherId_visitorId: { voucherId: voucher.id, visitorId } } });
-        if (claim?.usedAt) throw new ConflictException("This voucher was already used.");
-        await tx.voucherClaim.upsert({
-          where: { voucherId_visitorId: { voucherId: voucher.id, visitorId } },
-          update: { usedAt: new Date() },
-          create: { voucherId: voucher.id, visitorId, usedAt: new Date() },
-        });
-      }
-      await tx.voucher.update({ where: { id: voucher.id }, data: { usedCount: { increment: 1 } } });
-      return { redeemed: true, code: voucher.code };
+    const used = await tx.voucherClaim.updateMany({
+      where: { id: check.claimId, usedAt: null }, // একই মুহূর্তে দুইবার ব্যবহার আটকানো
+      data: { usedAt: new Date() },
     });
+    if (used.count !== 1) throw new ConflictException("This voucher was just used. Please try another one.");
+    await tx.voucher.update({ where: { id: check.voucherId }, data: { usedCount: { increment: 1 } } }); // মোট ব্যবহার +১
+    return { code: check.code, discount: check.discount };
   }
 
   // ---------------- Admin ----------------

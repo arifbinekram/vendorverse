@@ -83,9 +83,14 @@ model Category {
   icon        String? // category-র ছোট ছবি (homepage menu আর tile-এ দেখায়)
   sidebarRank Int? // homepage-এর বাম menu-তে কত নম্বরে দেখাবে (null = দেখাবে না)
   tileRank    Int? // "Categories" tile-এ কত নম্বরে দেখাবে (null = দেখাবে না)
+  parentId    String? // বড় category-র id (যেমন Smartphones-এর parent = Electronic Devices); null = নিজেই বড় category
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree") // এর ভেতরের ছোট category-গুলো
   products    Product[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([parentId])
 }
 
 // Stores product details and links each product to its store and category.
@@ -327,6 +332,8 @@ model Order {
   postalCode      String?
   subtotal        Int
   shippingFee     Int
+  discount        Int           @default(0) // Marketing Campaign (Arif): voucher-এর ছাড় (৳)
+  voucherCode     String? // Marketing Campaign (Arif): কোন voucher ব্যবহার হয়েছে
   total           Int
   paymentMethod   PaymentMethod @default(COD)
   paymentStatus   PaymentStatus @default(UNPAID)
