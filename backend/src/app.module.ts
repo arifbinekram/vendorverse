@@ -1,7 +1,9 @@
 import { Module } from "@nestjs/common";
 
+import { BrowseModule } from "./browse/browse.module";
 import { CampaignsModule } from "./campaigns/campaigns.module";
 import { CategoriesModule } from "./categories/categories.module";
+import { CheckoutModule } from "./checkout/checkout.module";
 import { CoinsModule } from "./coins/coins.module";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -19,6 +21,8 @@ import { OrdersModule } from "./orders/orders.module";
     CampaignsModule, // Arif: marketing campaign
     VouchersModule, // Arif: voucher
     CoinsModule, // Arif: VV Coins check-in
+    BrowseModule, // Arif: search, category page, New Arrivals
+    CheckoutModule, // Arif: checkout-এ campaign দাম + voucher-এর হিসাব
     CustomersModule,
     OrdersModule,
   ],

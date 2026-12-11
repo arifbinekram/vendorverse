@@ -7,10 +7,12 @@ import {
 import { OrderStatus, Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 
+import { CampaignPricingService, type LiveDeal } from "../campaigns/campaign-pricing.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { VouchersService } from "../vouchers/vouchers.service";
 import { CreateOrderDto, GuestOrderLookupDto, UpdateOrderDto } from "./orders.dto";
 
-const SHIPPING_FEE_PER_STORE = 60;
+export const SHIPPING_FEE_PER_STORE = 60; // Arif-এর checkout quote-ও এই একই সংখ্যা ব্যবহার করে
 
 const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -28,7 +30,11 @@ const orderIncludes = {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly campaignPricing: CampaignPricingService, // Marketing Campaign (Arif): campaign-এর দাম
+    private readonly vouchers: VouchersService, // Marketing Campaign (Arif): voucher-এর ছাড়
+  ) {}
 
   async createOrder(input: CreateOrderDto, customerId?: string) {
     const productIds = input.items.map((item) => item.productId);
@@ -50,6 +56,8 @@ export class OrdersService {
       }
 
       const productById = new Map(products.map((product) => [product.id, product]));
+      const deals = await this.campaignPricing.getLiveDeals(productIds, transaction); // Marketing Campaign: চলমান campaign-এর দাম
+      const dealSales: { deal: LiveDeal; quantity: number }[] = []; // Marketing Campaign: কোন deal-এ কয়টা বিক্রি
       let subtotal = 0;
       const storeShipping = new Map<string, boolean>();
       const orderItems: Prisma.OrderItemCreateWithoutOrderInput[] = [];
@@ -61,7 +69,10 @@ export class OrdersService {
           throw new ConflictException(`Only ${product.stockQuantity} left for "${product.title}".`);
         }
 
-        subtotal += product.price * item.quantity;
+        const deal = this.campaignPricing.dealFor(deals, product.id, item.quantity); // Marketing Campaign
+        const unitPrice = deal?.dealPrice ?? product.price; // campaign চললে campaign-এর দাম, নইলে সাধারণ দাম
+        if (deal) dealSales.push({ deal, quantity: item.quantity });
+        subtotal += unitPrice * item.quantity;
         if (!Number.isSafeInteger(subtotal) || subtotal > 2_147_483_647) {
           throw new BadRequestException("The order total is too large to process.");
         }
@@ -72,7 +83,7 @@ export class OrdersService {
           productTitle: product.title,
           productImage: product.image,
           storeName: product.store.name,
-          unitPrice: product.price,
+          unitPrice,
           quantity: item.quantity,
         });
       }
@@ -90,6 +101,12 @@ export class OrdersService {
           throw new ConflictException("Stock changed while you were checking out. Please review your cart.");
         }
       }
+      // Marketing Campaign (Arif): campaign-এ বিক্রি গোনা আর voucher ব্যবহার — order-এর একই transaction-এ
+      for (const sale of dealSales) await this.campaignPricing.recordDealSale(transaction, sale.deal, sale.quantity);
+      const voucher = input.voucherCode
+        ? await this.vouchers.redeemAtCheckout(transaction, { code: input.voucherCode, visitorId: input.visitorId, subtotal, shippingFee })
+        : null;
+      const discount = voucher?.discount ?? 0;
 
       const order = await transaction.order.create({
         data: {
@@ -103,7 +120,9 @@ export class OrdersService {
           postalCode: input.postalCode?.trim() || null,
           subtotal,
           shippingFee,
-          total: subtotal + shippingFee,
+          discount, // Marketing Campaign: voucher-এর ছাড়
+          voucherCode: voucher?.code ?? null,
+          total: subtotal + shippingFee - discount,
           items: { create: orderItems },
           statusHistory: { create: { status: "PENDING", note: "Order placed." } },
         },

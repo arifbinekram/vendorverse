@@ -7,7 +7,6 @@ const navLinks = [
   { label: "VV Mall", href: "/campaign/vv-mall-brand-days" },
   { label: "Vouchers", href: "/vouchers" }, // চলমান সব voucher
   { label: "New Arrivals", href: "/new-arrivals" },
-  { label: "Global Collection", href: "/global" },
   { label: "Groceries", href: "/category/groceries" },
   { label: "Add Product", href: "/admin/products" }, // Tashfiq: admin product form
   { label: "Manage Campaigns", href: "/admin/campaigns" }, // Arif: admin campaign page

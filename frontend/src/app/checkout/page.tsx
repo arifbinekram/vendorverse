@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
+import CheckoutSummary from "@/components/campaign/CheckoutSummary"; // Marketing Campaign (Arif)
 import { useCart } from "@/components/cart/CartProvider";
 import { formatPrice } from "@/lib/format";
-import { calculateShippingFee, marketplaceRequest, type Customer, type Order, type SavedAddress } from "@/lib/marketplace";
+import { marketplaceRequest, type Customer, type Order, type SavedAddress } from "@/lib/marketplace";
+import { getVisitorId } from "@/lib/visitor";
 
 export default function CheckoutPage() {
   const { items, clearCart } = useCart();
@@ -14,6 +16,7 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [accountNotice, setAccountNotice] = useState("");
+  const [voucherCode, setVoucherCode] = useState(""); // Marketing Campaign (Arif): apply করা voucher
   const [formValues, setFormValues] = useState({
     recipient: "",
     email: "",
@@ -57,6 +60,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
           ...formValues,
+          ...(voucherCode ? { voucherCode, visitorId: getVisitorId() } : {}), // Marketing Campaign (Arif)
         }),
       });
       setPlacedOrder(order);
@@ -77,6 +81,7 @@ export default function CheckoutPage() {
           <p className="mt-2 text-muted">Your order number is</p>
           <p className="mt-1 text-xl font-bold text-brand-700">{placedOrder.orderNumber}</p>
           <p className="mt-3">Pay {formatPrice(placedOrder.total)} by cash on delivery.</p>
+          {placedOrder.discount > 0 && <p className="mt-1 text-sm text-emerald-700">Voucher {placedOrder.voucherCode} saved you {formatPrice(placedOrder.discount)}.</p>}
           <p className="mt-2 text-sm text-muted">Save your order number and use your checkout email to track this guest order.</p>
           <Link href={`/orders/lookup?orderNumber=${encodeURIComponent(placedOrder.orderNumber)}`} className="mt-6 inline-block rounded-lg bg-brand-600 px-5 py-3 font-semibold text-white">
             Track order
@@ -91,8 +96,6 @@ export default function CheckoutPage() {
     return <div className="page-container py-10"><p>Your cart is empty. <Link href="/" className="text-brand-700 underline">Continue shopping</Link></p></div>;
   }
 
-  const subtotal = items.reduce((total, item) => total + item.product.price * item.quantity, 0);
-  const shippingFee = calculateShippingFee(items.map((item) => item.product));
   return (
     <div className="page-container py-8">
       <h1 className="text-2xl font-bold">Checkout</h1>
@@ -140,20 +143,8 @@ export default function CheckoutPage() {
             {isSubmitting ? "Placing order..." : "Place order"}
           </button>
         </form>
-        <aside className="h-fit rounded-xl border border-line bg-white p-5">
-          <h2 className="font-bold">Order summary</h2>
-          {items.map(({ product, quantity }) => (
-            <div key={product.id} className="mt-3 flex justify-between gap-3 text-sm">
-              <span>{product.title} × {quantity}</span><span className="whitespace-nowrap">{formatPrice(product.price * quantity)}</span>
-            </div>
-          ))}
-          <div className="mt-4 border-t border-line pt-4">
-            <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
-            <div className="mt-2 flex justify-between"><span>Shipping</span><span>{shippingFee === 0 ? "Free" : formatPrice(shippingFee)}</span></div>
-            <div className="mt-3 flex justify-between border-t border-line pt-3 font-bold"><span>Total</span><span>{formatPrice(subtotal + shippingFee)}</span></div>
-            <p className="mt-2 text-xs text-muted">৳60 per store without free delivery. The server verifies the final amount and stock.</p>
-          </div>
-        </aside>
+        {/* Marketing Campaign (Arif): campaign-এর দাম + voucher-সহ summary, হিসাব backend থেকে */}
+        <CheckoutSummary items={items} voucherCode={voucherCode} onVoucherCodeChange={setVoucherCode} />
       </div>
     </div>
   );

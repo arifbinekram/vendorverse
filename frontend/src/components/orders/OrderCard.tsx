@@ -30,6 +30,13 @@ export default function OrderCard({ order }: { order: Order }) {
           </div>
         ))}
       </div>
+      {/* Marketing Campaign (Arif): delivery charge আর voucher-এর ছাড়, যাতে মোটের হিসাব মেলে */}
+      <div className="mt-3 space-y-1 text-sm">
+        <div className="flex justify-between"><span>Shipping</span><span>{order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee)}</span></div>
+        {order.discount > 0 && (
+          <div className="flex justify-between text-emerald-700"><span>Voucher {order.voucherCode}</span><span>−{formatPrice(order.discount)}</span></div>
+        )}
+      </div>
       <div className="mt-3 flex justify-between border-t border-line pt-3 font-bold">
         <span>Total · COD</span><span>{formatPrice(order.total)}</span>
       </div>

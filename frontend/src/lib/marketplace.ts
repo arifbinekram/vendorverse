@@ -22,6 +22,8 @@ export type Order = {
   postalCode: string | null;
   subtotal: number;
   shippingFee: number;
+  discount: number; // Marketing Campaign (Arif): voucher-এর ছাড়
+  voucherCode: string | null; // Marketing Campaign (Arif)
   total: number;
   paymentMethod: "COD" | "ONLINE";
   status: "PENDING" | "CONFIRMED" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";

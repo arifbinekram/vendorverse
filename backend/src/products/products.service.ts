@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 
+import { CampaignPricingService } from "../campaigns/campaign-pricing.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateProductDto } from "./create-product.dto";
 
@@ -17,7 +18,10 @@ const productInclude = {
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly campaignPricing: CampaignPricingService, // Marketing Campaign (Arif): campaign চললে campaign-এর দাম
+  ) {}
 
   listProducts() {
     return this.prisma.product
@@ -26,7 +30,7 @@ export class ProductsService {
         include: productInclude,
         orderBy: { createdAt: "desc" },
       })
-      .then((products) => products.map((product) => this.toProductResponse(product)));
+      .then((products) => this.campaignPricing.withDealPrices(products.map((product) => this.toProductResponse(product))));
   }
 
   listFlashSaleProducts() {
@@ -36,7 +40,7 @@ export class ProductsService {
         include: productInclude,
         orderBy: { createdAt: "desc" },
       })
-      .then((products) => products.map((product) => this.toProductResponse(product)));
+      .then((products) => this.campaignPricing.withDealPrices(products.map((product) => this.toProductResponse(product))));
   }
 
   async getProductBySlug(slug: string) {
@@ -48,10 +52,11 @@ export class ProductsService {
       throw new NotFoundException("Product not found.");
     }
 
+    const familyId = product.category.parentId ?? product.categoryId; // Arif: ছোট category হলে তার বড় category-র পরিবার
     const related = await this.prisma.product.findMany({
       where: {
         ...activeProductWhere,
-        categoryId: product.categoryId,
+        category: { is: { OR: [{ id: familyId }, { parentId: familyId }] } }, // একই পরিবারের product
         id: { not: product.id },
       },
       include: productInclude,
@@ -59,10 +64,8 @@ export class ProductsService {
       take: 4,
     });
 
-    return {
-      ...this.toProductResponse(product),
-      relatedProducts: related.map((item) => this.toProductResponse(item)),
-    };
+    const [main, ...relatedProducts] = await this.campaignPricing.withDealPrices([product, ...related].map((item) => this.toProductResponse(item))); // Arif: campaign-এর দাম
+    return { ...main, relatedProducts };
   }
 
   async createProduct(input: CreateProductDto) {

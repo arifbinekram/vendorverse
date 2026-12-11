@@ -13,14 +13,15 @@ export type SeedProduct = {
   rating: number; // গড় rating
   reviews: number; // কতজন rating দিয়েছে
   sold: number; // মোট বিক্রি
-  category: string; // category-র slug
+  category: string; // বড় category-র slug (campaign seed এটা দেখে product বাছে)
+  subcategory?: string; // ছোট category-র slug (থাকলে product এখানে বসে, যেমন "smartphones")
   store: string; // দোকানের নাম (vendor-এর নামও এটাই ধরা হয়)
   location: string; // দোকানের শহর
   isMall?: boolean; // VV Mall হলে true
   freeDelivery?: boolean; // free delivery হলে true
 };
 
-// ৪৮টা product (নাম, দাম, rating, দোকান)
+// ৫০টা product (নাম, দাম, rating, দোকান)
 export const products: SeedProduct[] = [
   {
     id: "p001",
@@ -34,6 +35,7 @@ export const products: SeedProduct[] = [
     reviews: 2341,
     sold: 8200,
     category: "electronic-accessories",
+    subcategory: "earbuds",
     store: "Gadget Galaxy",
     location: "Dhaka",
     isMall: true,
@@ -51,6 +53,7 @@ export const products: SeedProduct[] = [
     reviews: 1102,
     sold: 3100,
     category: "electronic-devices",
+    subcategory: "smartphones",
     store: "Nova Official Store",
     location: "Dhaka",
     isMall: true,
@@ -67,6 +70,7 @@ export const products: SeedProduct[] = [
     reviews: 987,
     sold: 5600,
     category: "watches-bags-jewellery",
+    subcategory: "smart-watches",
     store: "Chronix BD",
     location: "Dhaka",
     freeDelivery: true,
@@ -83,6 +87,7 @@ export const products: SeedProduct[] = [
     reviews: 654,
     sold: 2400,
     category: "mens-boys-fashion",
+    subcategory: "sneakers",
     store: "Stride Official",
     location: "Chattogram",
     isMall: true,
@@ -99,6 +104,7 @@ export const products: SeedProduct[] = [
     reviews: 431,
     sold: 1200,
     category: "womens-girls-fashion",
+    subcategory: "sarees",
     store: "Deshi Weaves",
     location: "Tangail",
   },
@@ -114,6 +120,7 @@ export const products: SeedProduct[] = [
     reviews: 1890,
     sold: 9400,
     category: "health-beauty",
+    subcategory: "skin-care",
     store: "Kaya Organics",
     location: "Dhaka",
     isMall: true,
@@ -131,6 +138,7 @@ export const products: SeedProduct[] = [
     reviews: 214,
     sold: 640,
     category: "electronic-devices",
+    subcategory: "laptops",
     store: "TechHaat BD",
     location: "Dhaka",
     isMall: true,
@@ -163,6 +171,7 @@ export const products: SeedProduct[] = [
     reviews: 512,
     sold: 4100,
     category: "home-lifestyle",
+    subcategory: "kitchen",
     store: "HomeNest",
     location: "Dhaka",
   },
@@ -194,6 +203,7 @@ export const products: SeedProduct[] = [
     reviews: 389,
     sold: 1600,
     category: "watches-bags-jewellery",
+    subcategory: "handbags",
     store: "Deshi Weaves",
     location: "Dhaka",
   },
@@ -209,6 +219,7 @@ export const products: SeedProduct[] = [
     reviews: 602,
     sold: 2200,
     category: "electronic-accessories",
+    subcategory: "gaming",
     store: "Gadget Galaxy",
     location: "Dhaka",
     freeDelivery: true,
@@ -225,6 +236,7 @@ export const products: SeedProduct[] = [
     reviews: 288,
     sold: 1900,
     category: "mother-baby",
+    subcategory: "toys",
     store: "ToyTown",
     location: "Sylhet",
   },
@@ -240,6 +252,7 @@ export const products: SeedProduct[] = [
     reviews: 177,
     sold: 520,
     category: "tv-home-appliances",
+    subcategory: "smart-tv",
     store: "TechHaat BD",
     location: "Dhaka",
     isMall: true,
@@ -272,6 +285,7 @@ export const products: SeedProduct[] = [
     reviews: 2210,
     sold: 15000,
     category: "groceries",
+    subcategory: "rice-grocery",
     store: "FreshBasket",
     location: "Dinajpur",
   },
@@ -287,6 +301,7 @@ export const products: SeedProduct[] = [
     reviews: 1034,
     sold: 7500,
     category: "groceries",
+    subcategory: "rice-grocery",
     store: "Sundarban Naturals",
     location: "Khulna",
     freeDelivery: true,
@@ -303,6 +318,7 @@ export const products: SeedProduct[] = [
     reviews: 433,
     sold: 1400,
     category: "electronic-accessories",
+    subcategory: "gaming",
     store: "Gadget Galaxy",
     location: "Dhaka",
   },
@@ -318,6 +334,7 @@ export const products: SeedProduct[] = [
     reviews: 1650,
     sold: 8800,
     category: "electronic-accessories",
+    subcategory: "power-banks",
     store: "Gadget Galaxy",
     location: "Dhaka",
     freeDelivery: true,
@@ -334,6 +351,7 @@ export const products: SeedProduct[] = [
     reviews: 198,
     sold: 870,
     category: "sports-outdoors",
+    subcategory: "cricket",
     store: "FitZone",
     location: "Dhaka",
   },
@@ -364,6 +382,7 @@ export const products: SeedProduct[] = [
     reviews: 266,
     sold: 1100,
     category: "home-lifestyle",
+    subcategory: "home-decor",
     store: "GreenLeaf BD",
     location: "Gazipur",
   },
@@ -394,6 +413,7 @@ export const products: SeedProduct[] = [
     reviews: 152,
     sold: 640,
     category: "home-lifestyle",
+    subcategory: "kitchen",
     store: "HomeNest",
     location: "Dhaka",
   },
@@ -473,6 +493,7 @@ export const products: SeedProduct[] = [
     reviews: 233,
     sold: 1500,
     category: "home-lifestyle",
+    subcategory: "kitchen",
     store: "HomeNest",
     location: "Dhaka",
   },
@@ -672,6 +693,7 @@ export const products: SeedProduct[] = [
     reviews: 190,
     sold: 1400,
     category: "mother-baby",
+    subcategory: "toys",
     store: "ToyTown",
     location: "Dhaka",
     freeDelivery: true,
@@ -769,6 +791,37 @@ export const products: SeedProduct[] = [
     store: "Melody House",
     location: "Dhaka",
   },
+  {
+    id: "p049",
+    slug: "electric-motor-scooter-350w-25km-range",
+    title: "Electric Motor Scooter 350W, 25km Range",
+    image: "/images/mock/motor-scooter.svg",
+    imageBg: "radial-gradient(circle at 50% 42%, #E6F4FF, #CBE5FF)",
+    price: 38500,
+    originalPrice: 45000,
+    rating: 4.3,
+    reviews: 64,
+    sold: 120,
+    category: "automotive-motorbike",
+    store: "Moto Point",
+    location: "Dhaka",
+    freeDelivery: true,
+  },
+  {
+    id: "p050",
+    slug: "waterproof-motorcycle-cover-universal-fit",
+    title: "Waterproof Motorcycle Cover (Universal Fit)",
+    image: "/images/mock/motorcycle.svg",
+    imageBg: "radial-gradient(circle at 50% 42%, #FFF1E6, #FFDCC2)",
+    price: 690,
+    originalPrice: 1200,
+    rating: 4.5,
+    reviews: 418,
+    sold: 2300,
+    category: "automotive-motorbike",
+    store: "Moto Point",
+    location: "Dhaka",
+  },
 ];
 
 // Flash Sale campaign-এ কোন product, আর flash stock-এর কত % বিক্রি হয়ে গেছে
@@ -789,4 +842,5 @@ export const justForYouOrder: string[] = [
   "p031", "p043", "p018", "p038", "p025", "p013", "p042", "p033",
   "p046", "p021", "p029", "p040", "p047", "p024", "p039", "p035",
   "p044", "p048", "p001", "p003", "p006", "p008", "p015", "p019",
+  "p049", "p050",
 ];

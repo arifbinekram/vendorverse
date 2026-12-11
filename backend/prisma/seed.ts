@@ -1,4 +1,4 @@
-// `npm run db:seed` — PostgreSQL-এ শুরুর data ঢোকায়: category, ৪৮টা product, campaign আর voucher।
+// `npm run db:seed` — PostgreSQL-এ শুরুর data ঢোকায়: category, ৫০টা product, campaign আর voucher।
 // আবার চালালে duplicate হয় না (upsert), বরং campaign-এর সময় আজকের হিসাবে নতুন করে বসে — demo-র আগে "reset" হিসেবে চালানো যায়।
 
 import { PrismaClient } from "@prisma/client";
@@ -20,20 +20,31 @@ function toSlug(value: string): string {
 
 // ১) Category — বাম menu-র ক্রম (sidebarRank) আর tile-এর ক্রম (tileRank) একই table-এ
 async function seedCategories(): Promise<Map<string, string>> {
-  const rows = new Map<string, { name: string; icon: string; sidebarRank: number | null; tileRank: number | null }>();
+  type Row = { name: string; icon: string; description: string | null; sidebarRank: number | null; tileRank: number | null };
+  const rows = new Map<string, Row>();
+  const parentOf = new Map<string, string>(); // ছোট category-র slug → বড় category-র slug
   sidebarCategories.forEach((category, i) => {
-    rows.set(category.slug, { name: category.name, icon: category.icon, sidebarRank: i + 1, tileRank: null });
+    rows.set(category.slug, { name: category.name, icon: category.icon, description: category.description ?? null, sidebarRank: i + 1, tileRank: null });
   });
   categoryTiles.forEach((category, i) => {
     const old = rows.get(category.slug); // একই category দুই জায়গায় থাকলে আগের rank রাখি
-    rows.set(category.slug, { name: category.name, icon: category.icon, sidebarRank: old?.sidebarRank ?? null, tileRank: i + 1 });
+    rows.set(category.slug, { name: category.name, icon: category.icon, description: category.description ?? old?.description ?? null, sidebarRank: old?.sidebarRank ?? null, tileRank: i + 1 });
+    if (category.parent) parentOf.set(category.slug, category.parent);
   });
 
   for (const [slug, data] of rows) {
     await prisma.category.upsert({ where: { slug }, update: data, create: { slug, ...data } }); // থাকলে update, না থাকলে create
   }
   const all = await prisma.category.findMany({ select: { id: true, slug: true } });
-  return new Map(all.map((category) => [category.slug, category.id])); // slug → database id
+  const ids = new Map(all.map((category) => [category.slug, category.id])); // slug → database id
+
+  // দ্বিতীয় ধাপ: সব category তৈরি হওয়ার পর ছোট category-কে তার বড় category-র সাথে জোড়া (parentId)
+  for (const [slug, parentSlug] of parentOf) {
+    const parentId = ids.get(parentSlug);
+    if (!parentId) throw new Error(`Unknown parent category "${parentSlug}" for ${slug}`);
+    await prisma.category.update({ where: { slug }, data: { parentId } });
+  }
+  return ids;
 }
 
 // ২) Product — প্রতিটার জন্য vendor → store → product (Tashfiq-এর schema অনুযায়ী)
@@ -54,8 +65,9 @@ async function seedProducts(categoryIds: Map<string, string>): Promise<Map<strin
       create: { vendorId: vendor.id, slug: storeSlug, name: item.store, location: item.location },
     });
 
-    const categoryId = categoryIds.get(item.category);
-    if (!categoryId) throw new Error(`Unknown category "${item.category}" for ${item.id}`);
+    const categorySlug = item.subcategory ?? item.category; // ছোট category থাকলে product সেখানে বসে
+    const categoryId = categoryIds.get(categorySlug);
+    if (!categoryId) throw new Error(`Unknown category "${categorySlug}" for ${item.id}`);
 
     const rank = justForYouOrder.indexOf(item.id); // "Just For You"-তে কত নম্বরে
     const data = {

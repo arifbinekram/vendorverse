@@ -57,7 +57,7 @@ PostgreSQL version).
    history. Visit `/admin/orders` to update fulfillment status and shipping
    tracking with the same admin token.
 
-The seed loads the full homepage catalog (28 categories, 48 products with their
+The seed loads the full homepage catalog (28 categories, 50 products with their
 vendors and stores) plus the marketing campaigns and vouchers. Seed is safe to rerun;
 it updates rows instead of duplicating them and resets campaign dates relative to today.
 
