@@ -1320,3 +1320,139 @@
     scroll-behavior: auto !important;
   }
 }
+/* ==================== Vira voice + product cards (Al Nahian) ==================== */
+.help-chat-compose.has-voice {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.help-chat-compose.has-voice > .help-mic-btn {
+  background: #f3edff;
+  color: #6425c4;
+  border: 1px solid #ddd0f5;
+}
+
+.help-chat-compose.has-voice > .help-mic-btn.is-listening {
+  background: #e11d48;
+  color: #fff;
+  border-color: #e11d48;
+  animation: help-mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes help-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(225 29 72 / 45%); }
+  50% { box-shadow: 0 0 0 8px rgb(225 29 72 / 0%); }
+}
+
+.help-voice-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-voice-lang {
+  display: inline-flex;
+  border: 1px solid #e0d6f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.help-voice-lang button,
+.help-voice-toggle {
+  border: 0;
+  background: transparent;
+  color: #6b5a84;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.help-voice-lang button.on {
+  background: #7c3aed;
+  color: #fff;
+}
+
+.help-voice-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e0d6f0;
+  border-radius: 999px;
+}
+
+.help-voice-toggle.on {
+  background: #f3edff;
+  color: #5b21b6;
+  border-color: #c9b3f2;
+}
+
+.help-voice-error {
+  grid-column: 1 / -1;
+  color: #b42318;
+  font-size: 11px;
+}
+
+.help-chat-compose.has-voice > small {
+  grid-column: 1 / -1;
+}
+
+.help-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  color: #7c3aed;
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.help-product-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.help-product-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #e7e0f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #322443;
+  text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.help-product-card:hover {
+  border-color: #a77be8;
+  transform: translateY(-1px);
+}
+
+.help-product-card b {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.help-product-price {
+  color: #6425c4;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.help-product-price s {
+  color: #9a90a8;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.help-product-card small {
+  color: #7d7190;
+  font-size: 11px;
+}
+
+.help-bubble {
+  white-space: pre-wrap;
+}
