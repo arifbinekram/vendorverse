@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { SaveAddressDto } from "./auth.dto";
@@ -28,6 +28,9 @@ export class CustomersService {
   }
 
   async addAddress(customerId: string, input: SaveAddressDto) {
+    if ((input.latitude === undefined) !== (input.longitude === undefined)) {
+      throw new BadRequestException("Both map coordinates are required together.");
+    }
     return this.prisma.$transaction(async (transaction) => {
       const existingCount = await transaction.savedAddress.count({ where: { customerId } });
       return transaction.savedAddress.create({

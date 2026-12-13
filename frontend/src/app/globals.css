@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 /* VendorVerse-এর brand রং আর font — এখানে define করলে Tailwind নিজে থেকেই
    bg-brand-600, text-accent-500 এর মতো class বানিয়ে দেয় */
@@ -47,6 +48,44 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+.vv-map-frame {
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: #e9eef3;
+}
+
+.vv-address-map {
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vv-map-pin-icon {
+  border: 0;
+  background: transparent;
+}
+
+.vv-map-pin {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  transform: rotate(-45deg);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #6d28d9;
+  box-shadow: 0 2px 8px #1e1a2b55;
+}
+
+.vv-map-pin span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: white;
 }
 /* ==========================================
    VENDORVERSE HELP CENTER — PROFESSIONAL UI
