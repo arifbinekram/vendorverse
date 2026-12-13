@@ -1,5 +1,7 @@
 import type { Product } from "@/types";
 
+export const ORDER_REFRESH_INTERVAL_MS = 30_000;
+
 export type OrderItem = {
   id: string;
   productId: string;

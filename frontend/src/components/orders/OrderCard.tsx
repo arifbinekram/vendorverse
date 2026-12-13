@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/format";
 import type { Order } from "@/lib/marketplace";
+import { BadgeCheck, ClipboardList, Package, PackageCheck, Truck } from "lucide-react";
 
 const statusLabels: Record<Order["status"], string> = {
   PENDING: "Pending",
@@ -10,7 +11,20 @@ const statusLabels: Record<Order["status"], string> = {
   CANCELLED: "Cancelled",
 };
 
+const deliverySteps = [
+  { status: "PENDING", label: "Order placed", detail: "We received your order.", icon: ClipboardList },
+  { status: "CONFIRMED", label: "Order confirmed", detail: "The store confirmed your order.", icon: BadgeCheck },
+  { status: "PROCESSING", label: "Preparing your order", detail: "Your items are being packed for dispatch.", icon: Package },
+  { status: "SHIPPED", label: "On the way", detail: "The courier has your order.", icon: Truck },
+  { status: "DELIVERED", label: "Delivered", detail: "Your order has been delivered.", icon: PackageCheck },
+] as const;
+
 export default function OrderCard({ order }: { order: Order }) {
+  const lastActiveStatus = order.status === "CANCELLED"
+    ? [...order.statusHistory].reverse().find((event) => event.status !== "CANCELLED")?.status ?? "PENDING"
+    : order.status;
+  const currentStep = deliverySteps.findIndex((step) => step.status === lastActiveStatus);
+
   return (
     <article className="rounded-xl border border-line bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -18,7 +32,13 @@ export default function OrderCard({ order }: { order: Order }) {
           <h2 className="font-bold">{order.orderNumber}</h2>
           <p className="mt-1 text-sm text-muted">{new Date(order.createdAt).toLocaleString()}</p>
         </div>
-        <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">
+        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${
+          order.status === "CANCELLED"
+            ? "bg-red-50 text-red-700"
+            : order.status === "DELIVERED"
+              ? "bg-emerald-50 text-emerald-700"
+              : "bg-brand-50 text-brand-700"
+        }`}>
           {statusLabels[order.status]}
         </span>
       </div>
@@ -36,14 +56,70 @@ export default function OrderCard({ order }: { order: Order }) {
       <p className="mt-2 text-sm text-muted">
         Deliver to {order.recipient}, {order.addressLine}, {order.city}
       </p>
-      {(order.trackingNumber || order.shippingCarrier) && (
-        <p className="mt-2 text-sm">
-          Tracking: {order.shippingCarrier ?? "Carrier pending"} {order.trackingNumber ?? ""}
-        </p>
-      )}
+      <section className="mt-5 rounded-xl border border-line bg-page p-4" aria-label="Delivery progress">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Delivery progress</h3>
+          {order.status === "CANCELLED" && (
+            <span className="text-sm font-semibold text-red-700">Order cancelled</span>
+          )}
+        </div>
+        <ol className="mt-4">
+          {deliverySteps.map((step, index) => {
+            const event = order.statusHistory.find((item) => item.status === step.status);
+            const completed = index < currentStep
+              || (order.status === "DELIVERED" && index === currentStep)
+              || (order.status === "CANCELLED" && index <= currentStep);
+            const active = order.status !== "CANCELLED"
+              && order.status !== "DELIVERED"
+              && index === currentStep;
+            const Icon = step.icon;
+
+            return (
+              <li key={step.status} className="relative flex gap-3 pb-5 last:pb-0">
+                {index < deliverySteps.length - 1 && (
+                  <span className={`absolute left-4 top-8 h-full w-px ${
+                    completed ? "bg-brand-300" : "bg-line"
+                  }`} aria-hidden="true" />
+                )}
+                <span className={`relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border ${
+                  completed || active
+                    ? "border-brand-600 bg-brand-600 text-white"
+                    : "border-line bg-white text-muted"
+                }`}>
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <p className={`text-sm font-semibold ${active ? "text-brand-700" : ""}`}>
+                      {step.label}
+                    </p>
+                    <span className="text-xs text-muted">
+                      {event
+                        ? new Date(event.createdAt).toLocaleString()
+                        : active ? "In progress" : "Upcoming"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm text-muted">{step.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-4 border-t border-line pt-3">
+          <h4 className="text-sm font-semibold">Courier tracking</h4>
+          {order.trackingNumber || order.shippingCarrier ? (
+            <p className="mt-1 break-words text-sm">
+              {order.shippingCarrier ?? "Carrier pending"}
+              {order.trackingNumber && <> · Tracking number <span className="font-semibold">{order.trackingNumber}</span></>}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted">Courier and tracking details will appear here when available.</p>
+          )}
+        </div>
+      </section>
       {order.statusHistory.length > 0 && (
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer font-medium">Order updates</summary>
+          <summary className="cursor-pointer font-medium">Order activity and notes</summary>
           <ol className="mt-2 space-y-1 text-muted">
             {order.statusHistory.map((event) => (
               <li key={event.id}>
