@@ -20,6 +20,8 @@ export type Order = {
   addressLine: string;
   city: string;
   postalCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
   subtotal: number;
   shippingFee: number;
   discount: number; // Marketing Campaign (Arif): voucher-এর ছাড়
@@ -45,6 +47,8 @@ export type SavedAddress = {
   addressLine: string;
   city: string;
   postalCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
   isDefault: boolean;
 };
 

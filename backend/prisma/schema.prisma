@@ -301,6 +301,8 @@ model SavedAddress {
   addressLine String
   city        String
   postalCode  String?
+  latitude    Float?   // delivery pin latitude (WGS84)
+  longitude   Float?   // delivery pin longitude (WGS84)
   isDefault   Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -330,6 +332,8 @@ model Order {
   addressLine     String
   city            String
   postalCode      String?
+  latitude        Float?  // customer delivery pin captured at checkout (WGS84)
+  longitude       Float?  // customer delivery pin captured at checkout (WGS84)
   subtotal        Int
   shippingFee     Int
   discount        Int           @default(0) // Marketing Campaign (Arif): voucher-এর ছাড় (৳)

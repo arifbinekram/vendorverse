@@ -37,6 +37,9 @@ export class OrdersService {
   ) {}
 
   async createOrder(input: CreateOrderDto, customerId?: string) {
+    if ((input.latitude === undefined) !== (input.longitude === undefined)) {
+      throw new BadRequestException("Both map coordinates are required together.");
+    }
     const productIds = input.items.map((item) => item.productId);
     if (new Set(productIds).size !== productIds.length) {
       throw new BadRequestException("Each product must appear only once in the cart.");
@@ -118,6 +121,8 @@ export class OrdersService {
           addressLine: input.addressLine.trim(),
           city: input.city.trim(),
           postalCode: input.postalCode?.trim() || null,
+          latitude: input.latitude ?? null,
+          longitude: input.longitude ?? null,
           subtotal,
           shippingFee,
           discount, // Marketing Campaign: voucher-এর ছাড়

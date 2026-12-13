@@ -7,6 +7,7 @@ import {
   IsEmail,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -68,6 +69,20 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(20)
   postalCode?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 
   // Marketing Campaign (Arif): checkout-এ দেওয়া voucher আর কোন browser collect করেছে
   @IsOptional()
