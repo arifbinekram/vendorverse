@@ -89,7 +89,7 @@ export default function GuestOrderLookupForm({ initialOrderNumber }: { initialOr
         <div className="mt-5 max-w-3xl">
           {statusUpdate && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{statusUpdate}</p>}
           <p className="mb-3 text-sm text-muted">Delivery progress refreshes automatically every 30 seconds while this page is open.</p>
-          <OrderCard order={order} />
+          <OrderCard order={order} liveSource={lookupParams ? { kind: "guest", email: lookupParams.email } : undefined} />
         </div>
       )}
     </div>

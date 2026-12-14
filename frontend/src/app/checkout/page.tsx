@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
+import CheckoutSummary from "@/components/campaign/CheckoutSummary"; // Marketing Campaign (Arif)
 import { useCart } from "@/components/cart/CartProvider";
 import { formatPrice } from "@/lib/format";
-import { calculateShippingFee, marketplaceRequest, type Customer, type Order, type SavedAddress } from "@/lib/marketplace";
+import { marketplaceRequest, type Customer, type Order, type SavedAddress } from "@/lib/marketplace";
+import { getVisitorId } from "@/lib/visitor";
+import AddressPinPicker from "@/components/map/AddressPinPicker";
+import type { Coordinates } from "@/components/map/AddressPinMap";
 
 export default function CheckoutPage() {
   const { items, clearCart } = useCart();
@@ -14,6 +18,9 @@ export default function CheckoutPage() {
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [accountNotice, setAccountNotice] = useState("");
+  const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [voucherCode, setVoucherCode] = useState(""); // Marketing Campaign (Arif): apply করা voucher
   const [formValues, setFormValues] = useState({
     recipient: "",
     email: "",
@@ -30,6 +37,10 @@ export default function CheckoutPage() {
     ]).then(([customer, savedAddresses]) => {
       const defaultAddress = savedAddresses.find((address) => address.isDefault);
       setAddresses(savedAddresses);
+      setSelectedAddressId(defaultAddress?.id ?? "");
+      if (defaultAddress?.latitude != null && defaultAddress.longitude != null) {
+        setCoordinates({ latitude: defaultAddress.latitude, longitude: defaultAddress.longitude });
+      }
       setFormValues((current) => ({
         ...current,
         recipient: current.recipient || defaultAddress?.recipient || customer.name,
@@ -49,6 +60,10 @@ export default function CheckoutPage() {
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (items.length === 0) return;
+    if (!coordinates) {
+      setError("Pin your delivery location on the map before placing the order.");
+      return;
+    }
     setError("");
     setIsSubmitting(true);
     try {
@@ -57,6 +72,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
           ...formValues,
+          ...coordinates,
+          ...(voucherCode ? { voucherCode, visitorId: getVisitorId() } : {}), // Marketing Campaign (Arif)
         }),
       });
       setPlacedOrder(order);
@@ -77,11 +94,18 @@ export default function CheckoutPage() {
           <p className="mt-2 text-muted">Your order number is</p>
           <p className="mt-1 text-xl font-bold text-brand-700">{placedOrder.orderNumber}</p>
           <p className="mt-3">Pay {formatPrice(placedOrder.total)} by cash on delivery.</p>
-          <p className="mt-2 text-sm text-muted">Save your order number and use your checkout email to track this guest order.</p>
-          <Link href={`/orders/lookup?orderNumber=${encodeURIComponent(placedOrder.orderNumber)}`} className="mt-6 inline-block rounded-lg bg-brand-600 px-5 py-3 font-semibold text-white">
-            Track order
+          {placedOrder.discount > 0 && <p className="mt-1 text-sm text-emerald-700">Voucher {placedOrder.voucherCode} saved you {formatPrice(placedOrder.discount)}.</p>}
+          <p className="mt-2 text-sm text-muted">
+            {placedOrder.customerId
+              ? "Your order is saved to your account. Track its progress anytime under My orders."
+              : "Save your order number and use your checkout email to track this guest order."}
+          </p>
+          <Link
+            href={placedOrder.customerId ? "/orders" : `/orders/lookup?orderNumber=${encodeURIComponent(placedOrder.orderNumber)}`}
+            className="mt-6 inline-block rounded-lg bg-brand-600 px-5 py-3 font-semibold text-white"
+          >
+            {placedOrder.customerId ? "Track in My orders" : "Track order"}
           </Link>
-          {placedOrder.customerId && <Link href="/orders" className="ml-3 inline-block text-brand-700 hover:underline">My orders</Link>}
         </section>
       </div>
     );
@@ -91,8 +115,6 @@ export default function CheckoutPage() {
     return <div className="page-container py-10"><p>Your cart is empty. <Link href="/" className="text-brand-700 underline">Continue shopping</Link></p></div>;
   }
 
-  const subtotal = items.reduce((total, item) => total + item.product.price * item.quantity, 0);
-  const shippingFee = calculateShippingFee(items.map((item) => item.product));
   return (
     <div className="page-container py-8">
       <h1 className="text-2xl font-bold">Checkout</h1>
@@ -103,10 +125,16 @@ export default function CheckoutPage() {
           {addresses.length > 0 && (
             <label className="block text-sm font-medium">Use a saved address
               <select
-                defaultValue={addresses.find((address) => address.isDefault)?.id ?? ""}
+                value={selectedAddressId}
                 onChange={(event) => {
-                  const address = addresses.find((item) => item.id === event.target.value);
-                  if (address) setFormValues((current) => ({
+                  const id = event.target.value;
+                  setSelectedAddressId(id);
+                  const address = addresses.find((item) => item.id === id);
+                  if (!address) {
+                    setCoordinates(null);
+                    return;
+                  }
+                  setFormValues((current) => ({
                     ...current,
                     recipient: address.recipient,
                     phone: address.phone,
@@ -114,6 +142,9 @@ export default function CheckoutPage() {
                     city: address.city,
                     postalCode: address.postalCode ?? "",
                   }));
+                  setCoordinates(address.latitude != null && address.longitude != null
+                    ? { latitude: address.latitude, longitude: address.longitude }
+                    : null);
                 }}
                 className="mt-1 w-full rounded-lg border border-line px-3 py-2"
               >
@@ -130,6 +161,7 @@ export default function CheckoutPage() {
             <label className="block text-sm font-medium">City<input value={formValues.city} onChange={(event) => setFormValues({ ...formValues, city: event.target.value })} minLength={2} maxLength={100} required className="mt-1 w-full rounded-lg border border-line px-3 py-2" /></label>
             <label className="block text-sm font-medium">Postal code (optional)<input value={formValues.postalCode} onChange={(event) => setFormValues({ ...formValues, postalCode: event.target.value })} maxLength={20} className="mt-1 w-full rounded-lg border border-line px-3 py-2" /></label>
           </div>
+          <AddressPinPicker coordinates={coordinates} onChange={setCoordinates} />
           <fieldset className="rounded-lg bg-page p-4">
             <legend className="font-semibold">Payment</legend>
             <label className="mt-2 flex items-center gap-2 text-sm"><input type="radio" name="payment" checked readOnly /> Cash on delivery</label>
@@ -140,20 +172,8 @@ export default function CheckoutPage() {
             {isSubmitting ? "Placing order..." : "Place order"}
           </button>
         </form>
-        <aside className="h-fit rounded-xl border border-line bg-white p-5">
-          <h2 className="font-bold">Order summary</h2>
-          {items.map(({ product, quantity }) => (
-            <div key={product.id} className="mt-3 flex justify-between gap-3 text-sm">
-              <span>{product.title} × {quantity}</span><span className="whitespace-nowrap">{formatPrice(product.price * quantity)}</span>
-            </div>
-          ))}
-          <div className="mt-4 border-t border-line pt-4">
-            <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
-            <div className="mt-2 flex justify-between"><span>Shipping</span><span>{shippingFee === 0 ? "Free" : formatPrice(shippingFee)}</span></div>
-            <div className="mt-3 flex justify-between border-t border-line pt-3 font-bold"><span>Total</span><span>{formatPrice(subtotal + shippingFee)}</span></div>
-            <p className="mt-2 text-xs text-muted">৳60 per store without free delivery. The server verifies the final amount and stock.</p>
-          </div>
-        </aside>
+        {/* Marketing Campaign (Arif): campaign-এর দাম + voucher-সহ summary, হিসাব backend থেকে */}
+        <CheckoutSummary items={items} voucherCode={voucherCode} onVoucherCodeChange={setVoucherCode} />
       </div>
     </div>
   );

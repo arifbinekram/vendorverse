@@ -7,10 +7,12 @@ import {
 import { OrderStatus, Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 
+import { CampaignPricingService, type LiveDeal } from "../campaigns/campaign-pricing.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { VouchersService } from "../vouchers/vouchers.service";
 import { CreateOrderDto, GuestOrderLookupDto, UpdateOrderDto } from "./orders.dto";
 
-const SHIPPING_FEE_PER_STORE = 60;
+export const SHIPPING_FEE_PER_STORE = 60; // Arif-এর checkout quote-ও এই একই সংখ্যা ব্যবহার করে
 
 const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -26,11 +28,21 @@ const orderIncludes = {
   statusHistory: { orderBy: { createdAt: "asc" as const } },
 };
 
+// Admin-only summary; never includes the token hash or coordinates.
+const trackingSummary = { select: { riderName: true, locationUpdatedAt: true, endedAt: true } };
+
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly campaignPricing: CampaignPricingService, // Marketing Campaign (Arif): campaign-এর দাম
+    private readonly vouchers: VouchersService, // Marketing Campaign (Arif): voucher-এর ছাড়
+  ) {}
 
   async createOrder(input: CreateOrderDto, customerId?: string) {
+    if ((input.latitude === undefined) !== (input.longitude === undefined)) {
+      throw new BadRequestException("Both map coordinates are required together.");
+    }
     const productIds = input.items.map((item) => item.productId);
     if (new Set(productIds).size !== productIds.length) {
       throw new BadRequestException("Each product must appear only once in the cart.");
@@ -50,6 +62,8 @@ export class OrdersService {
       }
 
       const productById = new Map(products.map((product) => [product.id, product]));
+      const deals = await this.campaignPricing.getLiveDeals(productIds, transaction); // Marketing Campaign: চলমান campaign-এর দাম
+      const dealSales: { deal: LiveDeal; quantity: number }[] = []; // Marketing Campaign: কোন deal-এ কয়টা বিক্রি
       let subtotal = 0;
       const storeShipping = new Map<string, boolean>();
       const orderItems: Prisma.OrderItemCreateWithoutOrderInput[] = [];
@@ -61,7 +75,10 @@ export class OrdersService {
           throw new ConflictException(`Only ${product.stockQuantity} left for "${product.title}".`);
         }
 
-        subtotal += product.price * item.quantity;
+        const deal = this.campaignPricing.dealFor(deals, product.id, item.quantity); // Marketing Campaign
+        const unitPrice = deal?.dealPrice ?? product.price; // campaign চললে campaign-এর দাম, নইলে সাধারণ দাম
+        if (deal) dealSales.push({ deal, quantity: item.quantity });
+        subtotal += unitPrice * item.quantity;
         if (!Number.isSafeInteger(subtotal) || subtotal > 2_147_483_647) {
           throw new BadRequestException("The order total is too large to process.");
         }
@@ -72,7 +89,7 @@ export class OrdersService {
           productTitle: product.title,
           productImage: product.image,
           storeName: product.store.name,
-          unitPrice: product.price,
+          unitPrice,
           quantity: item.quantity,
         });
       }
@@ -90,6 +107,12 @@ export class OrdersService {
           throw new ConflictException("Stock changed while you were checking out. Please review your cart.");
         }
       }
+      // Marketing Campaign (Arif): campaign-এ বিক্রি গোনা আর voucher ব্যবহার — order-এর একই transaction-এ
+      for (const sale of dealSales) await this.campaignPricing.recordDealSale(transaction, sale.deal, sale.quantity);
+      const voucher = input.voucherCode
+        ? await this.vouchers.redeemAtCheckout(transaction, { code: input.voucherCode, visitorId: input.visitorId, subtotal, shippingFee })
+        : null;
+      const discount = voucher?.discount ?? 0;
 
       const order = await transaction.order.create({
         data: {
@@ -101,9 +124,13 @@ export class OrdersService {
           addressLine: input.addressLine.trim(),
           city: input.city.trim(),
           postalCode: input.postalCode?.trim() || null,
+          latitude: input.latitude ?? null,
+          longitude: input.longitude ?? null,
           subtotal,
           shippingFee,
-          total: subtotal + shippingFee,
+          discount, // Marketing Campaign: voucher-এর ছাড়
+          voucherCode: voucher?.code ?? null,
+          total: subtotal + shippingFee - discount,
           items: { create: orderItems },
           statusHistory: { create: { status: "PENDING", note: "Order placed." } },
         },
@@ -136,7 +163,7 @@ export class OrdersService {
 
   listAdminOrders() {
     return this.prisma.order.findMany({
-      include: { ...orderIncludes, customer: { select: { name: true, email: true } } },
+      include: { ...orderIncludes, customer: { select: { name: true, email: true } }, tracking: trackingSummary },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
@@ -171,6 +198,22 @@ export class OrdersService {
         }
       }
 
+      if (statusChanged && (input.status === "DELIVERED" || input.status === "CANCELLED")) {
+        // Stop live tracking: invalidate the rider link and wipe the stored position.
+        await transaction.deliveryTracking.updateMany({
+          where: { orderId: id, endedAt: null },
+          data: {
+            endedAt: new Date(),
+            latitude: null,
+            longitude: null,
+            accuracy: null,
+            heading: null,
+            speed: null,
+            locationUpdatedAt: null,
+          },
+        });
+      }
+
       return transaction.order.update({
         where: { id },
         data: {
@@ -181,7 +224,7 @@ export class OrdersService {
             ? { statusHistory: { create: { status: input.status, note: input.note?.trim() || null } } }
             : {}),
         },
-        include: { ...orderIncludes, customer: { select: { name: true, email: true } } },
+        include: { ...orderIncludes, customer: { select: { name: true, email: true } }, tracking: trackingSummary },
       });
     });
   }

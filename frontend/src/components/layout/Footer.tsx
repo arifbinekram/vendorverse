@@ -8,8 +8,8 @@ const linkColumns = [
     title: "Customer Care",
     links: [
       { label: "Help Center", href: "/help" },
-      { label: "How to Buy", href: "/help/how-to-buy" },
-      { label: "Returns & Refunds", href: "/help/returns" },
+      { label: "How to Buy", href: "/how-to-buy" },
+      { label: "Returns & Refunds", href: "/returns" },
       { label: "My Orders", href: "/orders" },
       { label: "Track Guest Order", href: "/orders/lookup" },
       { label: "Contact Us", href: "/contact" },
@@ -19,7 +19,7 @@ const linkColumns = [
     title: "VendorVerse",
     links: [
       { label: "About Us", href: "/about" },
-      { label: "Sell on VendorVerse", href: "/seller/register" },
+      { label: "Sell on VendorVerse", href: "/sell" },
       { label: "Order Management", href: "/admin/orders" },
       { label: "VV Express Delivery", href: "/express" },
       { label: "Terms & Conditions", href: "/terms" },

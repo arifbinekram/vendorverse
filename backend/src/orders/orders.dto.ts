@@ -1,5 +1,5 @@
 import { OrderStatus } from "@prisma/client";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -7,8 +7,10 @@ import {
   IsEmail,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
+  Length,
   Matches,
   Max,
   MaxLength,
@@ -67,6 +69,32 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(20)
   postalCode?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+
+  // Marketing Campaign (Arif): checkout-এ দেওয়া voucher আর কোন browser collect করেছে
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
+  @IsString()
+  @Length(3, 20)
+  voucherCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(8, 100)
+  visitorId?: string;
 }
 
 export class GuestOrderLookupDto {
@@ -98,4 +126,46 @@ export class UpdateOrderDto {
   @IsString()
   @MaxLength(240)
   note?: string;
+}
+
+export class CreateRiderLinkDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  riderName?: string;
+}
+
+export class RiderLocationDto {
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  accuracy?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  heading?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  speed?: number;
 }

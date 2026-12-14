@@ -8,7 +8,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Length,
   Matches,
   Max,
   MaxLength,
@@ -73,35 +72,4 @@ export class VoucherDto {
   @IsOptional()
   @IsString()
   campaignId?: string | null; // কোন campaign-এর (খালি = সব জায়গায়)
-}
-
-// Checkout-এ voucher যাচাই: code + cart-এর মোট দাম (Orders module এটা পাঠাবে)
-export class ValidateVoucherDto {
-  @Transform(toCode)
-  @IsString()
-  @Length(3, 20)
-  code!: string;
-
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  subtotal!: number;
-
-  @IsOptional()
-  @IsString()
-  @Length(8, 100)
-  visitorId?: string;
-}
-
-// Order place হলে voucher "used" করা
-export class RedeemVoucherDto {
-  @Transform(toCode)
-  @IsString()
-  @Length(3, 20)
-  code!: string;
-
-  @IsOptional()
-  @IsString()
-  @Length(8, 100)
-  visitorId?: string;
 }

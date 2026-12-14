@@ -83,9 +83,14 @@ model Category {
   icon        String? // category-র ছোট ছবি (homepage menu আর tile-এ দেখায়)
   sidebarRank Int? // homepage-এর বাম menu-তে কত নম্বরে দেখাবে (null = দেখাবে না)
   tileRank    Int? // "Categories" tile-এ কত নম্বরে দেখাবে (null = দেখাবে না)
+  parentId    String? // বড় category-র id (যেমন Smartphones-এর parent = Electronic Devices); null = নিজেই বড় category
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree") // এর ভেতরের ছোট category-গুলো
   products    Product[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@index([parentId])
 }
 
 // Stores product details and links each product to its store and category.
@@ -296,6 +301,8 @@ model SavedAddress {
   addressLine String
   city        String
   postalCode  String?
+  latitude    Float?   // delivery pin latitude (WGS84)
+  longitude   Float?   // delivery pin longitude (WGS84)
   isDefault   Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -325,8 +332,12 @@ model Order {
   addressLine     String
   city            String
   postalCode      String?
+  latitude        Float?  // customer delivery pin captured at checkout (WGS84)
+  longitude       Float?  // customer delivery pin captured at checkout (WGS84)
   subtotal        Int
   shippingFee     Int
+  discount        Int           @default(0) // Marketing Campaign (Arif): voucher-এর ছাড় (৳)
+  voucherCode     String? // Marketing Campaign (Arif): কোন voucher ব্যবহার হয়েছে
   total           Int
   paymentMethod   PaymentMethod @default(COD)
   paymentStatus   PaymentStatus @default(UNPAID)
@@ -335,12 +346,33 @@ model Order {
   shippingCarrier String?
   items           OrderItem[]
   statusHistory   OrderStatusEvent[]
+  tracking        DeliveryTracking? // live rider GPS (kept out of public order responses)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   @@index([customerId, createdAt])
   @@index([status, createdAt])
   @@index([lookupEmail, orderNumber])
+}
+
+// Live rider GPS for one order. Only the SHA-256 hash of the rider's link token is stored,
+// and only the latest position is kept (cleared when the order is delivered or cancelled).
+model DeliveryTracking {
+  id                String    @id @default(cuid())
+  orderId           String    @unique
+  order             Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  riderName         String?
+  tokenHash         String    @unique
+  latitude          Float?
+  longitude         Float?
+  accuracy          Float?    // metres
+  heading           Float?    // degrees
+  speed             Float?    // metres per second
+  locationUpdatedAt DateTime?
+  startedAt         DateTime?
+  endedAt           DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 }
 
 model OrderItem {

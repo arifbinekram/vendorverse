@@ -40,8 +40,14 @@ NestJS API, so the frontend needs `API_URL` set and the backend running.
 
 ## Marketing campaigns
 
-Campaigns, the Flash Sale, vouchers and VV Coins are documented in
-[`docs/MARKETING_CAMPAIGN.md`](docs/MARKETING_CAMPAIGN.md).
+Campaigns, the Flash Sale, vouchers and VV Coins — including campaign prices and vouchers at
+checkout, and the search, category and information pages linked from the homepage — are
+documented in [`docs/MARKETING_CAMPAIGN.md`](docs/MARKETING_CAMPAIGN.md).
+
+## Maps and delivery address pins
+
+The account and checkout pages support customer-selected delivery pins. Setup and scope are in
+[`docs/MAPS.md`](docs/MAPS.md).
 
 ## Tech stack
 

@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, CheckCircle2, ChevronDown, CircleHelp, Clock3, Headphones, LifeBuoy,  PackageCheck, RotateCcw, Search, Send, ShieldCheck, Sparkles, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, CheckCircle2, ChevronDown, CircleHelp, Clock3, Headphones, LifeBuoy, Mic, PackageCheck, RotateCcw, Search, Send, ShieldCheck, Sparkles, Square, Volume2, VolumeX, WalletCards } from "lucide-react";
+import { useVoice, type VoiceLang } from "@/components/help/useVoice";
 
 type ChatMessage = { id: string; role: string; content: string; createdAt: string };
+type SuggestedProduct = { id: string; slug: string; title: string; price: number; originalPrice: number; rating: number; store: string; freeDelivery: boolean; returnDays: number; inStock: boolean };
+
+// বাংলা অক্ষর থাকলে "bn" (message-এর ভাষা অনুযায়ী উত্তর পড়ে শোনানো হয়)
+const hasBangla = (text: string) => /[\u0980-\u09FF]/.test(text);
 const starter = [
   { icon: PackageCheck, title: "Orders", desc: "Track an order or delivery", prompt: "How can I track my order?" },
   { icon: WalletCards, title: "Payments", desc: "Payment methods and issues", prompt: "Which payment methods are supported?" },
@@ -27,7 +32,16 @@ export default function HelpCenterPage() {
   const [search, setSearch] = useState("");
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const [error, setError] = useState("");
+  const [voiceLang, setVoiceLang] = useState<VoiceLang>("bn"); // 🎤-এ কোন ভাষায় কথা বলবেন
+  const [autoSpeak, setAutoSpeak] = useState(false); // উত্তর নিজে থেকে পড়ে শোনাবে কিনা
+  const [suggestions, setSuggestions] = useState<Record<string, SuggestedProduct[]>>({}); // assistant message id → product card
   const bottomRef = useRef<HTMLDivElement>(null);
+  const autoSpeakRef = useRef(false);
+  const sendRef = useRef<(text?: string, viaVoice?: boolean) => Promise<void>>(async () => {});
+  const voice = useVoice({
+    onInterim: (text) => setInput(text),
+    onFinalTranscript: (text) => { setInput(""); void sendRef.current(text, true); },
+  });
 
 
   useEffect(() => {
@@ -43,7 +57,7 @@ export default function HelpCenterPage() {
       if (id) {
         try {
           const response = await fetch(
-            `/api/help?conversationId=${encodeURIComponent(id)}`
+            `/api/help?conversationId=${encodeURIComponent(id)}&visitorId=${encodeURIComponent(visitor)}`
           );
           const data = await response.json();
 
@@ -64,7 +78,7 @@ export default function HelpCenterPage() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, sending]);
 
-  async function sendMessage(text = input) {
+  async function sendMessage(text = input, viaVoice = false) {
     const message = text.trim();
     if (!message || sending) return;
     setInput(""); setSending(true); setError("");
@@ -74,9 +88,16 @@ export default function HelpCenterPage() {
       if (!res.ok) throw new Error(data.error || "Message could not be sent.");
       if (data.conversationId) { setConversationId(data.conversationId); localStorage.setItem("vv-help-conversation", data.conversationId); }
       setMessages(prev => [...prev, ...data.messages]);
+      const reply: ChatMessage | undefined = data.messages?.[1];
+      if (reply && Array.isArray(data.suggestions) && data.suggestions.length) setSuggestions(prev => ({ ...prev, [reply.id]: data.suggestions }));
+      // 🎤 দিয়ে বললে বা 🔊 অন থাকলে উত্তর পড়ে শোনানো
+      if (reply && (viaVoice || autoSpeakRef.current)) voice.speak(reply.content, hasBangla(reply.content) ? "bn" : "en");
     } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); setInput(message); }
     finally { setSending(false); }
   }
+  useEffect(() => { sendRef.current = sendMessage; });
+  function toggleAutoSpeak() { const next = !autoSpeak; setAutoSpeak(next); autoSpeakRef.current = next; if (!next) voice.stopSpeaking(); }
+  function toggleMic() { if (voice.listening) voice.stopListening(); else voice.startListening(voiceLang); }
   function onSubmit(e: FormEvent<HTMLFormElement>) { e.preventDefault(); void sendMessage(); }
   const filteredFaqs = faqs.filter(f => `${f.q} ${f.a}`.toLowerCase().includes(search.toLowerCase()));
 
@@ -90,10 +111,22 @@ export default function HelpCenterPage() {
       <div className="help-human-card"><span className="human-icon"><LifeBuoy size={20}/></span><div><b>Still need a hand?</b><p>Tell Vira what happened and get guided next steps.</p><button onClick={()=>document.getElementById("help-chat-input")?.focus()}>Start a conversation <ArrowRight size={14}/></button></div></div>
       </aside>
       <section className="help-chat-card"><div className="help-chat-top"><div className="help-agent-avatar"><Bot size={23}/><i/></div><div className="help-agent-meta"><h2>Vira <span>AI Customer Support</span></h2><p><i className="help-online-dot"/> Usually replies instantly <span>·</span> English & বাংলা</p></div><button className="help-chat-menu" title="Conversation saved to your browser and database"><ShieldCheck size={19}/></button></div><div className="help-chat-notice"><ShieldCheck size={15}/><span>Your messages and replies are saved in conversation history. Please don&apos;t share passwords, PINs, or OTPs.</span></div>
-        <div className="help-chat-messages"><div className="help-chat-date">TODAY · VENDORVERSE SUPPORT</div><div className="help-message-row"><div className="help-message-avatar"><Bot size={16}/></div><div className="help-message-content"><span className="help-message-name">Vira <small>AI assistant</small></span><div className="help-bubble bot-bubble">Hi there! 👋 Welcome to VendorVerse Help Center.<br/><br/>I&apos;m Vira. I can help with orders, delivery, returns &amp; refunds, payments, and product questions. What can I help you with today?<div className="help-quick-prompts"><button onClick={()=>void sendMessage("How can I track my order?")}>📦 Track my order</button><button onClick={()=>void sendMessage("How do I request a return or refund?")}>↩ Returns & refunds</button></div></div></div></div>
-        {messages.map((m,i)=><div className={`help-message-row ${m.role==="user"?"customer-row":""}`} key={m.id || `${i}-${m.createdAt}`}><div className="help-message-avatar">{m.role==="user"?"N":<Bot size={16}/>}</div><div className="help-message-content"><span className="help-message-name">{m.role==="user"?"You":"Vira"} <small>{m.createdAt?new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"just now"}</small></span><div className={`help-bubble ${m.role==="user"?"customer-bubble":"bot-bubble"}`}>{m.content}</div></div></div>)}
+        <div className="help-chat-messages"><div className="help-chat-date">TODAY · VENDORVERSE SUPPORT</div><div className="help-message-row"><div className="help-message-avatar"><Bot size={16}/></div><div className="help-message-content"><span className="help-message-name">Vira <small>AI assistant</small></span><div className="help-bubble bot-bubble">Hi there! 👋 Welcome to VendorVerse Help Center.<br/><br/>I&apos;m Vira. I can help with orders, delivery, returns &amp; refunds, payments, and product questions. What can I help you with today?<div className="help-quick-prompts"><button onClick={()=>void sendMessage("How can I track my order?")}>📦 Track my order</button><button onClick={()=>void sendMessage("How do I request a return or refund?")}>↩ Returns & refunds</button><button onClick={()=>void sendMessage("৫০০০ টাকার মধ্যে ভালো কী কী পণ্য আছে?")}>🛍 পণ্য সাজেস্ট করো</button></div></div></div></div>
+        {messages.map((m,i)=><div className={`help-message-row ${m.role==="user"?"customer-row":""}`} key={m.id || `${i}-${m.createdAt}`}><div className="help-message-avatar">{m.role==="user"?"N":<Bot size={16}/>}</div><div className="help-message-content"><span className="help-message-name">{m.role==="user"?"You":"Vira"} <small>{m.createdAt?new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"just now"}</small></span><div className={`help-bubble ${m.role==="user"?"customer-bubble":"bot-bubble"}`}>{m.content}</div>{m.role!=="user"&&voice.ttsSupported&&<button type="button" className="help-speak-btn" onClick={()=>voice.speak(m.content, hasBangla(m.content)?"bn":"en")}><Volume2 size={13}/> Listen · শুনুন</button>}{suggestions[m.id]?.length ? <div className="help-product-cards">{suggestions[m.id].map(p=><Link key={p.id} href={`/products/${p.slug}`} className="help-product-card"><b>{p.title}</b><span className="help-product-price">৳{p.price.toLocaleString("en-IN")} <s>৳{p.originalPrice.toLocaleString("en-IN")}</s></span><small>★ {p.rating} · {p.store}{p.freeDelivery?" · Free delivery":""} · {p.inStock?"In stock":"Out of stock"}</small></Link>)}</div> : null}</div></div>)}
         {sending&&<div className="help-message-row"><div className="help-message-avatar"><Bot size={16}/></div><div className="help-bubble bot-bubble help-typing"><i/><i/><i/> Vira is typing</div></div>}{error&&<div className="help-error">{error}</div>}<div ref={bottomRef}/></div>
-        <form className="help-chat-compose" onSubmit={onSubmit}><input id="help-chat-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Type your message in English or বাংলা..." maxLength={3000}/><button type="submit" disabled={sending||!input.trim()} aria-label="Send message"><Send size={18}/></button><small>Press Enter to send · Replies and chat history are stored in PostgreSQL</small></form>
+        <form className="help-chat-compose has-voice" onSubmit={onSubmit}>
+          <input id="help-chat-input" value={input} onChange={e=>setInput(e.target.value)} placeholder={voice.listening ? (voiceLang==="bn" ? "শুনছি… বলুন" : "Listening… speak now") : "Type or tap the mic — English or বাংলা..."} maxLength={3000}/>
+          {voice.micSupported && <button type="button" className={`help-mic-btn ${voice.listening?"is-listening":""}`} onClick={toggleMic} aria-label={voice.listening?"Stop listening":"Speak your question"} title={voice.listening?"Stop":"Speak"}>{voice.listening?<Square size={16}/>:<Mic size={18}/>}</button>}
+          <button type="submit" disabled={sending||!input.trim()} aria-label="Send message"><Send size={18}/></button>
+          <div className="help-voice-bar">
+            {voice.micSupported && <span className="help-voice-lang" role="group" aria-label="Voice language"><button type="button" className={voiceLang==="bn"?"on":""} onClick={()=>setVoiceLang("bn")}>বাংলা</button><button type="button" className={voiceLang==="en"?"on":""} onClick={()=>setVoiceLang("en")}>English</button></span>}
+            {voice.ttsSupported && <button type="button" className={`help-voice-toggle ${autoSpeak?"on":""}`} onClick={toggleAutoSpeak}>{autoSpeak?<Volume2 size={14}/>:<VolumeX size={14}/>} Read replies aloud · উত্তর শোনান</button>}
+            {voice.speaking && <button type="button" className="help-voice-toggle on" onClick={voice.stopSpeaking}><Square size={12}/> Stop</button>}
+          </div>
+          {voice.voiceError && <div className="help-voice-error">{voice.voiceError}</div>}
+          {!voice.hasBanglaVoice && voiceLang==="bn" && autoSpeak && <div className="help-voice-error">No Bangla voice found on this device — install a Bangla voice in system settings. / এই ডিভাইসে বাংলা কণ্ঠ নেই।</div>}
+          <small>Press Enter to send · Replies and chat history are stored in PostgreSQL</small>
+        </form>
         <div className="help-chat-footer"><span><ShieldCheck size={13}/> Secure support experience</span><span>Powered by <b>Vira AI</b></span></div>
       </section>
     </div>

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 /* VendorVerse-এর brand রং আর font — এখানে define করলে Tailwind নিজে থেকেই
    bg-brand-600, text-accent-500 এর মতো class বানিয়ে দেয় */
@@ -48,6 +49,102 @@
     display: none;
   }
 }
+
+.vv-map-frame {
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: #e9eef3;
+}
+
+.vv-map-frame.vv-map-tall {
+  height: min(55vh, 440px);
+  min-height: 300px;
+}
+
+.vv-address-map {
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vv-map-pin-icon {
+  border: 0;
+  background: transparent;
+}
+
+.vv-map-pin {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  transform: rotate(-45deg);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #6d28d9;
+  box-shadow: 0 2px 8px #1e1a2b55;
+}
+
+.vv-map-pin span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: white;
+}
+/* Live delivery tracking */
+.vv-courier-icon {
+  border: 0;
+  background: transparent;
+}
+
+.vv-courier {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+}
+
+.vv-courier-dot {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #059669;
+  box-shadow: 0 2px 8px #1e1a2b66;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.vv-courier-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #05966955;
+  animation: vv-courier-pulse 1.8s ease-out infinite;
+}
+
+.vv-courier-stale .vv-courier-dot {
+  background: #b45309;
+}
+
+.vv-courier-stale .vv-courier-pulse {
+  display: none;
+}
+
+@keyframes vv-courier-pulse {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-courier-pulse { animation: none; }
+}
+
 /* ==========================================
    VENDORVERSE HELP CENTER — PROFESSIONAL UI
    ========================================== */
@@ -1319,4 +1416,140 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* ==================== Vira voice + product cards (Al Nahian) ==================== */
+.help-chat-compose.has-voice {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.help-chat-compose.has-voice > .help-mic-btn {
+  background: #f3edff;
+  color: #6425c4;
+  border: 1px solid #ddd0f5;
+}
+
+.help-chat-compose.has-voice > .help-mic-btn.is-listening {
+  background: #e11d48;
+  color: #fff;
+  border-color: #e11d48;
+  animation: help-mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes help-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(225 29 72 / 45%); }
+  50% { box-shadow: 0 0 0 8px rgb(225 29 72 / 0%); }
+}
+
+.help-voice-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-voice-lang {
+  display: inline-flex;
+  border: 1px solid #e0d6f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.help-voice-lang button,
+.help-voice-toggle {
+  border: 0;
+  background: transparent;
+  color: #6b5a84;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.help-voice-lang button.on {
+  background: #7c3aed;
+  color: #fff;
+}
+
+.help-voice-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e0d6f0;
+  border-radius: 999px;
+}
+
+.help-voice-toggle.on {
+  background: #f3edff;
+  color: #5b21b6;
+  border-color: #c9b3f2;
+}
+
+.help-voice-error {
+  grid-column: 1 / -1;
+  color: #b42318;
+  font-size: 11px;
+}
+
+.help-chat-compose.has-voice > small {
+  grid-column: 1 / -1;
+}
+
+.help-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  color: #7c3aed;
+  font-size: 11px;
+  padding: 2px 0;
+}
+
+.help-product-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.help-product-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #e7e0f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #322443;
+  text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.help-product-card:hover {
+  border-color: #a77be8;
+  transform: translateY(-1px);
+}
+
+.help-product-card b {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.help-product-price {
+  color: #6425c4;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.help-product-price s {
+  color: #9a90a8;
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.help-product-card small {
+  color: #7d7190;
+  font-size: 11px;
+}
+
+.help-bubble {
+  white-space: pre-wrap;
 }

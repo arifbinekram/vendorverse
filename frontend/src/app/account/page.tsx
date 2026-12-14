@@ -9,6 +9,8 @@ import {
   type Customer,
   type SavedAddress,
 } from "@/lib/marketplace";
+import AddressPinPicker from "@/components/map/AddressPinPicker";
+import type { Coordinates } from "@/components/map/AddressPinMap";
 
 type CustomerProfile = Customer & { addresses: SavedAddress[] };
 
@@ -18,6 +20,7 @@ export default function AccountPage() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
 
   async function loadAccount() {
     const [customer, savedAddresses] = await Promise.all([
@@ -39,6 +42,10 @@ export default function AccountPage() {
     setError("");
     setNotice("");
     const formElement = event.currentTarget;
+    if (!coordinates) {
+      setError("Pin your delivery location on the map before saving the address.");
+      return;
+    }
     const form = new FormData(formElement);
     try {
       await marketplaceRequest<SavedAddress>("customers/me/addresses", {
@@ -50,9 +57,11 @@ export default function AccountPage() {
           addressLine: String(form.get("addressLine") ?? ""),
           city: String(form.get("city") ?? ""),
           postalCode: String(form.get("postalCode") ?? ""),
+          ...coordinates,
         }),
       });
       formElement.reset();
+      setCoordinates(null);
       await loadAccount();
       setNotice("Address saved.");
     } catch (requestError) {
@@ -129,6 +138,9 @@ export default function AccountPage() {
                     <p className="font-semibold">{address.label}{address.isDefault ? " · Default" : ""}</p>
                     <p className="mt-1 text-sm">{address.recipient} · {address.phone}</p>
                     <p className="text-sm text-muted">{address.addressLine}, {address.city} {address.postalCode}</p>
+                    {address.latitude !== null && address.longitude !== null && (
+                      <p className="mt-1 text-xs text-muted">Map pin: {address.latitude.toFixed(5)}, {address.longitude.toFixed(5)}</p>
+                    )}
                   </div>
                   <button type="button" onClick={() => deleteAddress(address.id)} className="text-sm text-red-700 hover:underline">Remove</button>
                 </div>
@@ -161,6 +173,7 @@ export default function AccountPage() {
               />
             </label>
           ))}
+          <AddressPinPicker coordinates={coordinates} onChange={setCoordinates} />
           <button className="rounded-lg bg-brand-600 px-4 py-2.5 font-semibold text-white">Save address</button>
         </form>
       </div>

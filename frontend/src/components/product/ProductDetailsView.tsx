@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import CampaignPriceTag from "@/components/campaign/CampaignPriceTag"; // Marketing Campaign (Arif)
 import { MAX_CART_ITEM_QUANTITY, useCart } from "@/components/cart/CartProvider";
 import ProductCard from "@/components/product/ProductCard";
 import RatingStars from "@/components/product/RatingStars";
@@ -308,6 +309,7 @@ export default function ProductDetailsView({ product }: { product: ProductDetail
 
           {/* Price block */}
           <div className="mt-4 rounded-xl border border-line bg-page p-4">
+            {product.campaign && <CampaignPriceTag campaign={product.campaign} price={product.price} regularPrice={product.regularPrice} />}
             <div className="flex flex-wrap items-baseline gap-2.5">
               <span className="text-2xl font-extrabold text-accent-500 sm:text-3xl">
                 {formatPrice(product.price)}

@@ -31,6 +31,15 @@ export type Product = {
   specifications?: Record<string, string> | null;
   warranty?: string | null;
   returnDays?: number;
+  regularPrice?: number; // campaign ছাড়া সাধারণ দাম (campaign চললে price = campaign-এর দাম)
+  campaign?: ProductCampaign | null; // এখন কোন campaign-এর দামে বিক্রি হচ্ছে (না হলে null)
+};
+
+// product যে campaign-এর দামে বিক্রি হচ্ছে (product page-এর badge-এ দেখায়)
+export type ProductCampaign = {
+  slug: string; // /campaign/{slug}
+  name: string; // যেমন "12.12 Grand Sale"
+  endsAt: string; // কখন শেষ (ISO সময়)
 };
 
 // Flash Sale-এর product = সাধারণ product + flash stock-এর কত % বিক্রি হয়েছে
@@ -145,4 +154,75 @@ export type CoinStatus = {
   balance: number; // মোট coin
   rewards: number[]; // ৭ দিনের coin
   nextReward: number; // পরের check-in-এ কত
+};
+
+// ==================== Search / Category / New Arrivals ====================
+
+// /categories page-এর একটা বড় category, তার ভেতরের ছোট category-সহ
+export type CategoryNode = {
+  slug: string;
+  name: string;
+  icon: string;
+  description: string | null;
+  productCount: number; // নিজের + ছোটগুলোর product
+  children: { slug: string; name: string; icon: string; productCount: number }[];
+};
+
+// /category/[slug] page-এর উপরের অংশ
+export type CategoryDetail = {
+  slug: string;
+  name: string;
+  icon: string;
+  description: string | null;
+  parent: { slug: string; name: string } | null; // বড় category (breadcrumb-এর জন্য)
+  children: { slug: string; name: string; icon: string }[]; // ছোট category-র chip
+};
+
+// product list কোন ক্রমে সাজাবে
+export type BrowseSort = "best-match" | "price-asc" | "price-desc" | "newest" | "top-rated" | "best-selling";
+
+// search/category page-এর filter (URL-এর ?q=...&sort=... থেকে)
+export type BrowseParams = {
+  q?: string;
+  category?: string;
+  sort?: BrowseSort;
+  minPrice?: number;
+  maxPrice?: number;
+  mall?: "1"; // শুধু VV Mall
+  freeDelivery?: "1"; // শুধু free delivery
+  limit?: number;
+};
+
+// backend-এর উত্তর: মিলে যাওয়া product, কোন category-তে কয়টা, আর দামের সীমা
+export type BrowseResult = {
+  total: number;
+  products: Product[];
+  categories: { slug: string; name: string; count: number }[];
+  priceRange: { min: number; max: number } | null;
+};
+
+// ==================== Checkout-এর হিসাব (Marketing Campaign) ====================
+
+// checkout page-এর summary: campaign দাম, delivery, voucher-এর ছাড়, মোট
+export type CheckoutQuote = {
+  lines: (
+    | { productId: string; available: false }
+    | {
+        productId: string;
+        available: true;
+        title: string;
+        quantity: number;
+        unitPrice: number; // এখনকার দাম (campaign থাকলে campaign-এর দাম)
+        regularPrice: number; // campaign ছাড়া দাম
+        lineTotal: number;
+        campaignName: string | null; // কোন campaign-এর দাম পেল
+        inStock: boolean;
+      }
+  )[];
+  subtotal: number;
+  shippingFee: number;
+  discount: number; // voucher-এর ছাড়
+  total: number;
+  voucher: { code: string; title: string; discount: number } | null; // ঠিক থাকলে
+  voucherError: string | null; // ভুল হলে কারণ
 };
