@@ -62,7 +62,7 @@ export default function OrdersPage() {
       {loading && <p className="mt-4 text-muted">Loading orders...</p>}
       {error && <div className="mt-4 rounded-lg bg-white p-5"><p role="alert">{error}</p><Link href="/login" className="mt-2 inline-block text-brand-700 underline">Sign in</Link></div>}
       {!loading && !error && orders.length === 0 && <p className="mt-4 text-muted">No orders yet.</p>}
-      <div className="mt-5 space-y-4">{orders.map((order) => <OrderCard key={order.id} order={order} />)}</div>
+      <div className="mt-5 space-y-4">{orders.map((order) => <OrderCard key={order.id} order={order} liveSource={{ kind: "customer" }} />)}</div>
     </div>
   );
 }

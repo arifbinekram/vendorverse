@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/format";
-import type { Order } from "@/lib/marketplace";
+import LiveTracking from "@/components/orders/LiveTracking";
+import type { LiveSource, Order } from "@/lib/marketplace";
 import { BadgeCheck, ClipboardList, Package, PackageCheck, Truck } from "lucide-react";
 
 const statusLabels: Record<Order["status"], string> = {
@@ -19,7 +20,7 @@ const deliverySteps = [
   { status: "DELIVERED", label: "Delivered", detail: "Your order has been delivered.", icon: PackageCheck },
 ] as const;
 
-export default function OrderCard({ order }: { order: Order }) {
+export default function OrderCard({ order, liveSource }: { order: Order; liveSource?: LiveSource }) {
   const lastActiveStatus = order.status === "CANCELLED"
     ? [...order.statusHistory].reverse().find((event) => event.status !== "CANCELLED")?.status ?? "PENDING"
     : order.status;
@@ -50,13 +51,6 @@ export default function OrderCard({ order }: { order: Order }) {
           </div>
         ))}
       </div>
-      {/* Marketing Campaign (Arif): delivery charge আর voucher-এর ছাড়, যাতে মোটের হিসাব মেলে */}
-      <div className="mt-3 space-y-1 text-sm">
-        <div className="flex justify-between"><span>Shipping</span><span>{order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee)}</span></div>
-        {order.discount > 0 && (
-          <div className="flex justify-between text-emerald-700"><span>Voucher {order.voucherCode}</span><span>−{formatPrice(order.discount)}</span></div>
-        )}
-      </div>
       <div className="mt-3 flex justify-between border-t border-line pt-3 font-bold">
         <span>Total · COD</span><span>{formatPrice(order.total)}</span>
       </div>
@@ -70,6 +64,11 @@ export default function OrderCard({ order }: { order: Order }) {
             <span className="text-sm font-semibold text-red-700">Order cancelled</span>
           )}
         </div>
+        {order.status === "SHIPPED" && liveSource && (
+          <div className="mt-4">
+            <LiveTracking order={order} source={liveSource} />
+          </div>
+        )}
         <ol className="mt-4">
           {deliverySteps.map((step, index) => {
             const event = order.statusHistory.find((item) => item.status === step.status);
