@@ -28,6 +28,9 @@ const orderIncludes = {
   statusHistory: { orderBy: { createdAt: "asc" as const } },
 };
 
+// Admin-only summary; never includes the token hash or coordinates.
+const trackingSummary = { select: { riderName: true, locationUpdatedAt: true, endedAt: true } };
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -160,7 +163,7 @@ export class OrdersService {
 
   listAdminOrders() {
     return this.prisma.order.findMany({
-      include: { ...orderIncludes, customer: { select: { name: true, email: true } } },
+      include: { ...orderIncludes, customer: { select: { name: true, email: true } }, tracking: trackingSummary },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
@@ -195,6 +198,22 @@ export class OrdersService {
         }
       }
 
+      if (statusChanged && (input.status === "DELIVERED" || input.status === "CANCELLED")) {
+        // Stop live tracking: invalidate the rider link and wipe the stored position.
+        await transaction.deliveryTracking.updateMany({
+          where: { orderId: id, endedAt: null },
+          data: {
+            endedAt: new Date(),
+            latitude: null,
+            longitude: null,
+            accuracy: null,
+            heading: null,
+            speed: null,
+            locationUpdatedAt: null,
+          },
+        });
+      }
+
       return transaction.order.update({
         where: { id },
         data: {
@@ -205,7 +224,7 @@ export class OrdersService {
             ? { statusHistory: { create: { status: input.status, note: input.note?.trim() || null } } }
             : {}),
         },
-        include: { ...orderIncludes, customer: { select: { name: true, email: true } } },
+        include: { ...orderIncludes, customer: { select: { name: true, email: true } }, tracking: trackingSummary },
       });
     });
   }

@@ -58,6 +58,11 @@
   background: #e9eef3;
 }
 
+.vv-map-frame.vv-map-tall {
+  height: min(55vh, 440px);
+  min-height: 300px;
+}
+
 .vv-address-map {
   z-index: 0;
   width: 100%;
@@ -87,6 +92,59 @@
   border-radius: 50%;
   background: white;
 }
+/* Live delivery tracking */
+.vv-courier-icon {
+  border: 0;
+  background: transparent;
+}
+
+.vv-courier {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+}
+
+.vv-courier-dot {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #059669;
+  box-shadow: 0 2px 8px #1e1a2b66;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.vv-courier-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #05966955;
+  animation: vv-courier-pulse 1.8s ease-out infinite;
+}
+
+.vv-courier-stale .vv-courier-dot {
+  background: #b45309;
+}
+
+.vv-courier-stale .vv-courier-pulse {
+  display: none;
+}
+
+@keyframes vv-courier-pulse {
+  from { transform: scale(0.6); opacity: 1; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-courier-pulse { animation: none; }
+}
+
 /* ==========================================
    VENDORVERSE HELP CENTER — PROFESSIONAL UI
    ========================================== */

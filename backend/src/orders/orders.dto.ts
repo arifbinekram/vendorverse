@@ -127,3 +127,45 @@ export class UpdateOrderDto {
   @MaxLength(240)
   note?: string;
 }
+
+export class CreateRiderLinkDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  riderName?: string;
+}
+
+export class RiderLocationDto {
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  accuracy?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  heading?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(200)
+  speed?: number;
+}

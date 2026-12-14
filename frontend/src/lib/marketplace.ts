@@ -1,5 +1,7 @@
 import type { Product } from "@/types";
 
+export const ORDER_REFRESH_INTERVAL_MS = 30_000;
+
 export type OrderItem = {
   id: string;
   productId: string;
@@ -35,7 +37,30 @@ export type Order = {
   statusHistory: { id: string; status: Order["status"]; note: string | null; createdAt: string }[];
   createdAt: string;
   customer?: { name: string; email: string };
+  tracking?: { riderName: string | null; locationUpdatedAt: string | null; endedAt: string | null } | null; // admin list only
 };
+
+export type Coordinate = { latitude: number; longitude: number };
+
+export type CourierFix = Coordinate & {
+  accuracy: number | null;
+  heading: number | null;
+  speed: number | null; // metres per second
+  updatedAt: string;
+};
+
+export type LiveLocation = {
+  orderNumber: string;
+  status: Order["status"];
+  destination: Coordinate | null;
+  riderName: string | null;
+  courier: CourierFix | null;
+};
+
+export type LiveSource =
+  | { kind: "guest"; email: string }
+  | { kind: "customer" }
+  | { kind: "admin"; token: string };
 
 export type Customer = { id: string; name: string; email: string; createdAt: string };
 

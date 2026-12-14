@@ -23,6 +23,8 @@ async function proxy(request: NextRequest, context: RouteContext) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const adminToken = request.headers.get("x-admin-token");
   if (adminToken) headers.set("x-admin-token", adminToken);
+  const riderToken = request.headers.get("x-rider-token");
+  if (riderToken) headers.set("x-rider-token", riderToken);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const response = await fetch(target, {
