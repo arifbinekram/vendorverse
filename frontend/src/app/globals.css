@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 /* VendorVerse-এর brand রং আর font — এখানে define করলে Tailwind নিজে থেকেই
    bg-brand-600, text-accent-500 এর মতো class বানিয়ে দেয় */

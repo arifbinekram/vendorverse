@@ -1,4 +1,4 @@
-// Vira chatbot — দোকানের নিয়ম (policy)। 
+// Vira chatbot — দোকানের নিয়ম (policy)।
 // ✅ এখানে শুধু সেই তথ্য আছে যা আসলেই code/database-এ আছে (যেমন ৳60 shipping, COD, ১৪ দিন return)।
 // ✏️ আপনার team-এর আসল policy (refund কত দিনে ফেরত, hotline নম্বর ইত্যাদি) ঠিক হলে শুধু এই file বদলালেই bot নতুন কথা বলবে।
 

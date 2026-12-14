@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter"; // Inter font — npm থেকে আসে, তাই internet ছাড়াও চলে
+import "leaflet/dist/leaflet.css";
 import "./globals.css"; // Tailwind + brand রং
 
 import CategoryNav from "@/components/layout/CategoryNav";
