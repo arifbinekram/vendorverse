@@ -7,5 +7,6 @@ import { CategoriesService } from "./categories.service";
 @Module({
   controllers: [CategoriesController],
   providers: [CategoriesService],
+  exports: [CategoriesService], // AI Campaign Assistant-এর list_categories tool এটা ব্যবহার করে
 })
 export class CategoriesModule {}
