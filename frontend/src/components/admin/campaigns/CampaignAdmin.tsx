@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/dates";
 import type { Campaign, Product, Voucher } from "@/types";
 
 import { campaignToPayload, fieldClass, smallButton, type AdminCampaignDetail, type CampaignPayload } from "./admin-helpers";
+import AiCampaignAssistant from "./AiCampaignAssistant";
 import CampaignForm from "./CampaignForm";
 import CampaignProducts from "./CampaignProducts";
 import VoucherManager from "./VoucherManager";
@@ -132,6 +133,16 @@ export default function CampaignAdmin() {
           {notice.text}
         </p>
       )}
+
+      {/* AI Campaign Assistant: সাধারণ ভাষায় লিখলে AI নিজে product খুঁজে draft বানায় */}
+      <AiCampaignAssistant
+        token={token}
+        notify={notify}
+        onCreated={async (id) => {
+          await loadLists(); // নতুন draft list-এ
+          await openEditor(id); // নিচে edit form-এ খোলা, যাতে admin দেখে ঠিক করতে পারে
+        }}
+      />
 
       {/* campaign-এর list */}
       <section className="space-y-3 rounded-xl border border-line p-5">

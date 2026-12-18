@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { AiCampaignsModule } from "./ai-campaigns/ai-campaigns.module";
 import { BrowseModule } from "./browse/browse.module";
 import { CampaignsModule } from "./campaigns/campaigns.module";
 import { CategoriesModule } from "./categories/categories.module";
@@ -23,6 +24,7 @@ import { OrdersModule } from "./orders/orders.module";
     CoinsModule, // Arif: VV Coins check-in
     BrowseModule, // Arif: search, category page, New Arrivals
     CheckoutModule, // Arif: checkout-এ campaign দাম + voucher-এর হিসাব
+    AiCampaignsModule, // Arif: AI Campaign Assistant (Gemini agent)
     CustomersModule,
     OrdersModule,
   ],

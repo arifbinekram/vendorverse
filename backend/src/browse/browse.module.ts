@@ -9,5 +9,6 @@ import { BrowseService } from "./browse.service";
   imports: [CampaignsModule], // campaign-এর দাম বসাতে
   controllers: [BrowseController],
   providers: [BrowseService],
+  exports: [BrowseService], // AI Campaign Assistant-এর search_products tool এটা ব্যবহার করে
 })
 export class BrowseModule {}
